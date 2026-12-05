@@ -4,7 +4,7 @@ The **only** place secrets and third-party AI/TTS calls live. Every route must d
 
 | Route | Env var | Without the key |
 |---|---|---|
-| `POST /api/coach/briefing` | `AI_GATEWAY_API_KEY` (Vercel AI Gateway, model `openai/gpt-5-mini`) | Returns a deterministic, stats-based briefing with `source: "fallback"` (UI shows "Offline mode") |
+| `POST /api/coach/briefing` | Chain: `GROQ_API_KEY` (+ optional `GROQ_MODEL`, default `qwen/qwen3.8-27b`) → `AI_GATEWAY_API_KEY` (model `openai/gpt-5-mini`); 8 s timeout each | Returns a deterministic, stats-based briefing with `source: "fallback"` (UI shows "Offline mode") |
 | `POST /api/elevenlabs/speak` | `ELEVENLABS_API_KEY` | 500 → `hooks/use-elevenlabs-voice.ts` falls back to browser speech |
 
 Rules

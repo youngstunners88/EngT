@@ -1,0 +1,60 @@
+{
+  "_comment": "Layer 1 content. Every spoken line in the game. Shown text == spoken text. Render with `npm run voice` (scripts/render-voice.mjs) into public/audio/voice/<id>.mp3. Each character is the Alba Piper voice through its own ffmpeg filter chain.",
+  "characters": {
+    "announcer": { "name": "The Announcer", "filter": "asetrate=22050*0.9,aresample=44100,atempo=1.14,acompressor=threshold=-20dB:ratio=5:attack=5:release=80,aecho=0.8:0.5:35:0.18,volume=2.2" },
+    "quake": { "name": "The Quake", "filter": "asetrate=22050*0.66,aresample=44100,atempo=1.32,aecho=0.8:0.8:90|180:0.45|0.25,acompressor=threshold=-18dB:ratio=6,volume=2.6" },
+    "snare": { "name": "The Snare", "filter": "asetrate=22050*0.74,aresample=44100,atempo=1.22,acrusher=bits=8:mix=0.3,aecho=0.8:0.6:55:0.3,volume=2.4" },
+    "gem": { "name": "The Gem", "filter": "asetrate=22050*1.32,aresample=44100,atempo=0.88,aecho=0.8:0.6:25|50:0.3|0.2,volume=1.8" },
+    "light": { "name": "The Light", "filter": "asetrate=22050*1.04,aresample=44100,atempo=0.96,aecho=0.8:0.88:110|230|360:0.45|0.3|0.2,volume=2.0" },
+    "stack": { "name": "The Stack", "filter": "asetrate=22050*0.78,aresample=44100,atempo=1.18,tremolo=f=7:d=0.35,lowpass=f=2600,aecho=0.8:0.7:70:0.3,volume=2.6" },
+    "word": { "name": "Word", "filter": "aresample=44100,acompressor=threshold=-20dB:ratio=3,volume=1.8" }
+  },
+  "lines": [
+    { "id": "go-3", "character": "announcer", "text": "Three." },
+    { "id": "go-2", "character": "announcer", "text": "Two." },
+    { "id": "go-1", "character": "announcer", "text": "One." },
+    { "id": "go", "character": "announcer", "text": "Go!" },
+
+    { "id": "quake-1", "character": "quake", "text": "Quake! The whole board shudders!" },
+    { "id": "quake-2", "character": "quake", "text": "Four rows! The ground remembers that!" },
+    { "id": "crash-1", "character": "quake", "text": "Crash!" },
+    { "id": "crash-2", "character": "quake", "text": "Clean break!" },
+
+    { "id": "snare-1", "character": "snare", "text": "Gotcha. The floor rises." },
+    { "id": "snare-2", "character": "snare", "text": "Heh heh. Watch your step." },
+    { "id": "snare-3", "character": "snare", "text": "Something below just pulled you down." },
+    { "id": "snare-streak-1", "character": "snare", "text": "Your streak? Mine now." },
+    { "id": "snare-streak-2", "character": "snare", "text": "Snap! There goes the streak." },
+    { "id": "snare-defused", "character": "snare", "text": "Hey! No fair!" },
+
+    { "id": "gem-1", "character": "gem", "text": "Psst. Shiny, isn't it?" },
+    { "id": "gem-2", "character": "gem", "text": "Treasure in the rubble!" },
+    { "id": "gem-3", "character": "gem", "text": "Ooh, sparkly!" },
+
+    { "id": "burst-1", "character": "announcer", "text": "Word burst!" },
+    { "id": "burst-2", "character": "announcer", "text": "Spelled and shattered!" },
+    { "id": "strike-1", "character": "announcer", "text": "Letter strike!" },
+    { "id": "strike-2", "character": "announcer", "text": "Typed and destroyed!" },
+
+    { "id": "combo-2", "character": "announcer", "text": "Combo!" },
+    { "id": "combo-3", "character": "announcer", "text": "Triple combo!" },
+    { "id": "combo-4", "character": "announcer", "text": "Unstoppable!" },
+    { "id": "combo-5", "character": "announcer", "text": "Legendary!" },
+    { "id": "streak-3", "character": "announcer", "text": "Three words in a row!" },
+    { "id": "streak-5", "character": "announcer", "text": "Five! You're on fire!" },
+    { "id": "level-up-1", "character": "announcer", "text": "Level up! Faster now." },
+    { "id": "level-up-2", "character": "announcer", "text": "Level up! Keep up!" },
+
+    { "id": "redemption-1", "character": "light", "text": "Not yet. The light pulls you back." },
+    { "id": "redemption-2", "character": "light", "text": "Saved by a word." },
+    { "id": "redemption-3", "character": "light", "text": "From the edge, a way out." },
+    { "id": "relief-1", "character": "light", "text": "Breathe. You're clear." },
+    { "id": "relief-2", "character": "light", "text": "The pressure lifts." },
+
+    { "id": "danger-1", "character": "stack", "text": "I'm breathing down your neck." },
+    { "id": "danger-2", "character": "stack", "text": "Spell your way out. Now." },
+    { "id": "danger-3", "character": "stack", "text": "Getting crowded up here." },
+    { "id": "game-over-1", "character": "stack", "text": "The stack wins. This time." },
+    { "id": "game-over-2", "character": "stack", "text": "Buried. Go again?" }
+  ]
+}

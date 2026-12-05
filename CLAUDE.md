@@ -13,6 +13,7 @@ npm install          # React 18 is pinned on purpose: Next 14 requires it
 npm run dev          # http://localhost:3000  (Claude Browser preview: "engt-dev" on :3123)
 npm run typecheck    # must be 0 errors — next.config ignores type errors at build, so this is the real gate
 npm run build
+npm run voice        # re-render announcer + word clips (Piper, offline) after editing data/announcer.json or words
 ```
 
 No env vars are needed to play. `.env.example` lists the optional ones (coach AI, ElevenLabs).
@@ -48,8 +49,11 @@ Assets made with creative-hub tools enter **only** through `public/` (see §4).
 | Coach briefing text / AI | `app/api/CONTEXT.md`, `claude-pack/planning/security-and-api-policy.md` | `app/api/coach/briefing/route.ts`, `components/learner-briefing.tsx` | `claude-api` skill for model/SDK questions | Works with **no** key (fallback) and with a key |
 | Voice / TTS | `app/api/CONTEXT.md` | `app/api/elevenlabs/speak/route.ts`, `hooks/use-elevenlabs-voice.ts` | — | Browser speech takes over when the API fails |
 | Adding or changing words | `data/CONTEXT.md`, `claude-pack/curriculum/word-selection.md` | `data/words.ts` | skill `claude-pack/skills/curriculum-designer-skill.md`; Tesseract lane (§4) for scanned lists | Ids stay unique and are never reused |
+| Game feel: stakes, hazards, combos, juice, events | skill `engt-game-feel` | `lib/engine/hazards.ts`, `hooks/use-game-state.ts`, `hooks/use-game-fx.ts` | skills `engt-game-feel`, `engt-playtest` | Event fires with picture + sound + voice at both sizes |
+| Announcer / character voices / word pronunciation | skill `engt-voice` | `data/announcer.json` → `npm run voice` | skill `engt-voice` | Clip plays in-game; licence in `LICENCES.md` |
+| Music, SFX | skill `engt-music-sfx` | `hooks/use-background-music.ts`, `hooks/use-audio.ts` | skill `engt-music-sfx` | Audible at session start; voice stays on top of the mix |
 | Look, layout, animation, polish | `components/CONTEXT.md`, `claude-pack/gameplay/feedback-and-polish.md` | `components/*`, `app/globals.css`, `tailwind.config.ts` | `frontend-design` + `impeccable` per root CLAUDE.md (**not installed yet** — until then `design:design-critique`, `design:accessibility-review`) | Screenshots at 375px and desktop look right |
-| Icons, art, music files, trailer, any media | `claude-pack/creative-tools/CONTEXT.md` | `public/` only | creative-hub tools (§4) | File lands in `public/`, is referenced by path, and is small |
+| Icons, art, music files, trailer, any media | `claude-pack/creative-tools/CONTEXT.md`, skill `engt-art-pipeline` | `public/` only | creative-hub tools (§4), ComfyUI, Blender | File lands in `public/`, is referenced by path, and is small |
 | Performance | `claude-pack/skills/performance-skill.md` | as needed | — | No dropped frames during play on mobile |
 | Secrets, API keys, security | `claude-pack/planning/security-and-api-policy.md` | `app/api/*` | `security-review` skill | No key reaches client code |
 | Product direction / what to build next | `claude-pack/planning/CONTEXT.md`, `claude-pack/planning/layer3-roadmap.md` | `claude-pack/docs/build-log.md` | — | Decision recorded in the build log |

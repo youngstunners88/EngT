@@ -129,10 +129,18 @@ export function LearnerBriefing({
                 {briefing?.source === "fallback" && (
                   <span
                     className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider text-amber-300/80 bg-amber-500/10 border border-amber-400/30 rounded-full px-2 py-0.5"
-                    title="AI Gateway unavailable — briefing was generated from your stats with deterministic rules instead of an LLM."
+                    title="No AI provider reachable — briefing was generated from your stats with deterministic rules instead of an LLM."
                   >
                     <CloudOff className="w-3 h-3" />
                     Offline mode
+                  </span>
+                )}
+                {briefing?.source === "ai" && briefing.provider === "groq" && (
+                  <span
+                    className="inline-flex items-center text-[10px] uppercase tracking-wider text-emerald-300/80 bg-emerald-500/10 border border-emerald-400/30 rounded-full px-2 py-0.5"
+                    title="Written by an LLM on Groq from your play stats."
+                  >
+                    Live coach · Groq
                   </span>
                 )}
               </CardTitle>

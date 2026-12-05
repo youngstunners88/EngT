@@ -250,3 +250,155 @@
     animation: none !important;
   }
 }
+
+/* ── Living board: shakes, flashes, light, ghosts, special cells (hooks/use-game-fx.ts) ── */
+@keyframes fx-shake {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  15% { transform: translate(calc(var(--fx-amp) * -1), calc(var(--fx-amp) * 0.6)) rotate(calc(var(--fx-rot) * -1)); }
+  30% { transform: translate(var(--fx-amp), calc(var(--fx-amp) * -0.4)) rotate(var(--fx-rot)); }
+  45% { transform: translate(calc(var(--fx-amp) * -0.7), calc(var(--fx-amp) * 0.3)) rotate(calc(var(--fx-rot) * -0.5)); }
+  60% { transform: translate(calc(var(--fx-amp) * 0.5), calc(var(--fx-amp) * -0.2)); }
+  80% { transform: translate(calc(var(--fx-amp) * -0.2), 0); }
+}
+.fx-shake-sm { --fx-amp: 2px; --fx-rot: 0deg; animation: fx-shake 0.22s ease-out; }
+.fx-shake-md { --fx-amp: 5px; --fx-rot: 0.4deg; animation: fx-shake 0.38s ease-out; }
+.fx-shake-lg { --fx-amp: 10px; --fx-rot: 1deg; animation: fx-shake 0.6s cubic-bezier(0.2, 0.8, 0.3, 1); }
+
+@keyframes fx-flash { from { opacity: 0.85; } to { opacity: 0; } }
+.fx-flash { animation: fx-flash 0.5s ease-out forwards; pointer-events: none; }
+.fx-flash-gold { background: radial-gradient(circle at 50% 50%, rgba(253, 224, 71, 0.55), transparent 70%); }
+.fx-flash-red { background: radial-gradient(circle at 50% 100%, rgba(239, 68, 68, 0.7), rgba(127, 29, 29, 0.25) 60%, transparent 85%); }
+.fx-flash-white { background: radial-gradient(circle at 50% 60%, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.1) 70%); }
+.fx-flash-cyan { background: radial-gradient(circle at 50% 70%, rgba(34, 211, 238, 0.5), transparent 70%); }
+.fx-flash-violet { background: radial-gradient(circle at 50% 0%, rgba(168, 85, 247, 0.45), transparent 70%); }
+
+/* Redemption: a column of light falls through the board and floods the floor. */
+@keyframes fx-beam {
+  0% { transform: translateY(-110%); opacity: 0; }
+  15% { opacity: 1; }
+  70% { transform: translateY(40%); opacity: 1; }
+  100% { transform: translateY(60%); opacity: 0; }
+}
+.fx-beam {
+  position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
+  background: linear-gradient(180deg, transparent 0%, rgba(255, 251, 235, 0.0) 10%, rgba(255, 251, 235, 0.85) 45%, rgba(253, 230, 138, 0.6) 60%, transparent 100%);
+  animation: fx-beam 1.25s cubic-bezier(0.3, 0.7, 0.3, 1) forwards;
+}
+
+/* A cell that just left the board. */
+@keyframes fx-ghost {
+  0% { transform: scale(1); opacity: 1; filter: brightness(1.6); }
+  100% { transform: scale(1.7) translateY(-6px); opacity: 0; filter: brightness(2.2) blur(1px); }
+}
+.fx-ghost { animation: fx-ghost 0.6s ease-out forwards; }
+.fx-ghost-gold { background: linear-gradient(135deg, #fde68a, #f59e0b); color: #78350f; box-shadow: 0 0 18px rgba(251, 191, 36, 0.9); }
+.fx-ghost-cyan { background: linear-gradient(135deg, #a5f3fc, #06b6d4); color: #083344; box-shadow: 0 0 18px rgba(34, 211, 238, 0.9); }
+.fx-ghost-white { background: linear-gradient(135deg, #ffffff, #e2e8f0); color: #0f172a; box-shadow: 0 0 18px rgba(255, 255, 255, 0.9); }
+.fx-ghost-red, .fx-ghost-violet { background: #ef4444; color: white; }
+
+/* The stack's heartbeat. */
+@keyframes fx-danger {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.35), 0 0 24px rgba(239, 68, 68, 0.15) inset; }
+  12% { box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.9), 0 0 50px rgba(239, 68, 68, 0.45) inset; }
+  28% { box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.5), 0 0 30px rgba(239, 68, 68, 0.2) inset; }
+  40% { box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.8), 0 0 44px rgba(239, 68, 68, 0.35) inset; }
+}
+.fx-danger { animation: fx-danger 0.9s ease-in-out infinite; }
+
+@keyframes fx-callout {
+  0% { transform: translateY(8px) scale(0.85); opacity: 0; }
+  12% { transform: translateY(0) scale(1.06); opacity: 1; }
+  20% { transform: scale(1); }
+  85% { opacity: 1; }
+  100% { transform: translateY(-6px); opacity: 0; }
+}
+.fx-callout { animation: fx-callout var(--fx-callout-ms, 1.6s) ease-out forwards; }
+
+/* Gem: a jewel that catches the light. */
+@keyframes gem-glint {
+  0%, 100% { background-position: 0% 50%; box-shadow: 0 0 6px rgba(253, 224, 71, 0.5); }
+  50% { background-position: 100% 50%; box-shadow: 0 0 14px rgba(253, 224, 71, 0.95); }
+}
+.cell-gem {
+  background: linear-gradient(120deg, #fbbf24, #fef3c7 35%, #f59e0b 55%, #fde68a 75%, #d97706);
+  background-size: 250% 250%;
+  color: #78350f !important;
+  border: 1px solid rgba(254, 243, 199, 0.9) !important;
+  animation: gem-glint 1.4s ease-in-out infinite;
+}
+/* Snare: something with teeth. */
+@keyframes snare-pulse {
+  0%, 100% { box-shadow: 0 0 4px rgba(239, 68, 68, 0.5), inset 0 0 6px rgba(0, 0, 0, 0.6); }
+  50% { box-shadow: 0 0 12px rgba(239, 68, 68, 0.95), inset 0 0 8px rgba(0, 0, 0, 0.7); }
+}
+.cell-snare {
+  background:
+    repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.35) 0 3px, transparent 3px 7px),
+    linear-gradient(135deg, #7f1d1d, #dc2626 60%, #450a0a);
+  color: #fecaca !important;
+  border: 1px solid rgba(248, 113, 113, 0.9) !important;
+  animation: snare-pulse 0.8s ease-in-out infinite;
+}
+/* Junk: what the snare pushed up. Dull, heavy, nobody's friend. */
+.cell-junk {
+  background: repeating-linear-gradient(-45deg, #334155 0 4px, #1e293b 4px 8px);
+  color: rgba(148, 163, 184, 0.75) !important;
+  border: 1px solid rgba(71, 85, 105, 0.8) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-shake-sm, .fx-shake-md, .fx-shake-lg, .fx-beam, .cell-gem, .cell-snare { animation: none !important; }
+  .fx-danger { animation: none !important; box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.8); }
+  .fx-ghost { animation-duration: 0.2s; }
+}
+
+/* ── Board that always fits its box (components/game-board.tsx) ── */
+.board-fit { container-type: size; width: 100%; height: 100%; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.board-shape { width: min(100cqw, 50cqh); aspect-ratio: 1 / 2; container-type: inline-size; }
+.board-frame {
+  width: 100%; height: 100%; padding: 1.8cqw; border-radius: 4cqw;
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.92), rgba(2, 6, 23, 0.96));
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(99, 102, 241, 0.12);
+}
+.board-grid { position: relative; width: 100%; height: 100%; display: grid; grid-template-columns: repeat(10, 1fr); grid-template-rows: repeat(20, 1fr); gap: 0.5cqw; }
+.board-cell { display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 4.6cqw; line-height: 1; border-radius: 1.2cqw; min-width: 0; min-height: 0; }
+.cell-empty { background: rgba(15, 23, 42, 0.55); box-shadow: inset 0 0 0 1px rgba(51, 65, 85, 0.22); }
+.cell-ghost { background: rgba(255, 255, 255, 0.05); box-shadow: inset 0 0 0 2px rgba(147, 197, 253, 0.45); }
+.cell-active {
+  background: linear-gradient(135deg, #93c5fd, #3b82f6 55%, #1d4ed8); color: #fff;
+  box-shadow: 0 0 2.4cqw rgba(96, 165, 250, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 -2px 3px rgba(0, 0, 0, 0.3);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+.cell-locked {
+  color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -2px 3px rgba(0, 0, 0, 0.35);
+}
+
+@keyframes fx-trail { from { opacity: 1; } to { opacity: 0; transform: scaleX(0.4); } }
+.fx-trail { position: absolute; width: 10%; pointer-events: none; border-radius: 2px;
+  background: linear-gradient(to bottom, transparent, rgba(147, 197, 253, 0.15) 30%, rgba(191, 219, 254, 0.7));
+  animation: fx-trail 0.26s ease-out forwards; }
+
+@keyframes fx-popup { 0% { transform: translateY(10px) scale(0.6); opacity: 0; } 15% { transform: translateY(0) scale(1.15); opacity: 1; } 30% { transform: scale(1); } 100% { transform: translateY(-60px); opacity: 0; } }
+.fx-popup { font-weight: 900; font-size: clamp(14px, 8cqw, 40px); letter-spacing: 0.02em; animation: fx-popup 1.1s ease-out forwards; -webkit-text-stroke: 1px rgba(0, 0, 0, 0.35); }
+.fx-popup-gold { color: #fde047; text-shadow: 0 0 18px rgba(250, 204, 21, 0.8); }
+.fx-popup-white { color: #fff; text-shadow: 0 0 22px rgba(255, 255, 255, 0.95); }
+.fx-popup-violet { color: #e9d5ff; text-shadow: 0 0 18px rgba(168, 85, 247, 0.9); }
+.fx-popup-cyan { color: #a5f3fc; text-shadow: 0 0 18px rgba(34, 211, 238, 0.9); }
+.fx-popup-red { color: #fecaca; text-shadow: 0 0 18px rgba(239, 68, 68, 0.9); }
+
+@keyframes fx-countdown { 0% { transform: scale(2.4); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 80% { opacity: 1; } 100% { transform: scale(0.8); opacity: 0; } }
+.fx-countdown { font-size: 34cqw; font-weight: 900; color: #fde047; line-height: 1;
+  text-shadow: 0 0 40px rgba(250, 204, 21, 0.8), 0 6px 0 rgba(0, 0, 0, 0.4); animation: fx-countdown 0.62s cubic-bezier(0.2, 0.9, 0.3, 1.2) forwards; }
+
+@keyframes fx-gameover { from { transform: scale(0.7) translateY(20px); opacity: 0; } to { transform: none; opacity: 1; } }
+.fx-gameover { animation: fx-gameover 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3); }
+
+/* Combo meter glow */
+@keyframes combo-pulse { 0%, 100% { box-shadow: 0 0 10px rgba(168, 85, 247, 0.5); } 50% { box-shadow: 0 0 26px rgba(168, 85, 247, 0.95); } }
+.combo-hot { animation: combo-pulse 0.7s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-trail, .fx-countdown, .fx-popup, .combo-hot { animation-duration: 0.01s !important; }
+}

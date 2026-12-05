@@ -129,7 +129,7 @@ export function MainMenu({ onStartGame }: MainMenuProps) {
                 <div className="space-y-2">
                   <p className="flex items-center gap-2">
                     <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-                    Words can be spelled in any direction
+                    Spell words left→right or top→bottom, or type them to strike
                   </p>
                   <p className="flex items-center gap-2">
                     <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
