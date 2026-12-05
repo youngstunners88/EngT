@@ -84,14 +84,42 @@ async function elevenlabs(audio: Blob): Promise<string> {
   return (data.text ?? "").trim()
 }
 
+/** Read the body with a hard byte cap (a chunked upload has no content-length to check up front). */
+async function readCapped(request: NextRequest, cap: number): Promise<Uint8Array | null> {
+  const reader = request.body?.getReader()
+  if (!reader) return new Uint8Array()
+  const parts: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    total += value.byteLength
+    if (total > cap) {
+      await reader.cancel()
+      return null
+    }
+    parts.push(value)
+  }
+  const out = new Uint8Array(total)
+  let off = 0
+  for (const p of parts) {
+    out.set(p, off)
+    off += p.byteLength
+  }
+  return out
+}
+
 export async function POST(request: NextRequest) {
+  const cap = MAX_BYTES + 16_000 // audio + multipart overhead
   const len = Number(request.headers.get("content-length") ?? 0)
-  if (len > MAX_BYTES + 10_000) return NextResponse.json({ ok: false, reason: "too-large" }, { status: 413 })
+  if (len > cap) return NextResponse.json({ ok: false, reason: "too-large" }, { status: 413 })
+  const body = await readCapped(request, cap)
+  if (!body) return NextResponse.json({ ok: false, reason: "too-large" }, { status: 413 })
 
   let audio: Blob | null = null
   let target = ""
   try {
-    const form = await request.formData()
+    const form = await new Response(body, { headers: { "content-type": request.headers.get("content-type") ?? "" } }).formData()
     const a = form.get("audio")
     audio = a instanceof Blob ? a : null
     target = String(form.get("target") ?? "").toLowerCase()

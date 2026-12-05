@@ -47,7 +47,7 @@ export function BoardCast({ gameState, announcer, fx, compact = false }: { gameS
     <div className="absolute inset-0 pointer-events-none overflow-visible z-20">
       {/* The Gloom: fog from the floor, taller in danger, a full face on boss floors */}
       <div
-        className="absolute inset-x-[-6%] bottom-[-3%] transition-[height,opacity] duration-700 ease-out"
+        className="absolute inset-x-[-6%] bottom-[-3%] transition-[height,opacity] duration-700 ease-out mix-blend-lighten"
         style={{ height: boss ? "46%" : gameState.danger ? "32%" : `${14 + menace * 18}%`, opacity: 0.7 + menace * 0.3 }}
       >
         <Gloom talking={gloomTalking} level={announcer.level} mood={moodFor("stack", mood)} menace={menace} className="w-full h-full gloom-drift" />

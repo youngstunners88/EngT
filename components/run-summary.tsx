@@ -4,7 +4,7 @@
  * End of a run: the Word Book. Words spoken / spelled / typed / burst / missed, Fevers, bosses beaten,
  * and a "Say them again" rapid-fire round over the words that weren't spoken (speaking practice that feeds SM-2).
  */
-import { useCallback, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import type { GameState, WordData } from "@/types/game"
 import type { AnnouncerApi } from "@/hooks/use-announcer"
 import { type SpeechOutcome, useSpeechCheck } from "@/hooks/use-speech-check"
@@ -64,6 +64,15 @@ export function RunSummary({ gameState, announcer, onRestart, onReview, compact 
   )
   const speech = useSpeechCheck(current?.word ?? "", onResult)
   const done = mode === "review" && idx >= review.length
+
+  // Dev / playtest: window.__engtReviewSay("moon") pretends the mic heard it during the review round.
+  const { simulate } = speech
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production" || mode !== "review") return
+    const w = window as unknown as { __engtReviewSay?: (t: string) => void }
+    w.__engtReviewSay = simulate
+    return () => void delete w.__engtReviewSay
+  }, [mode, simulate])
 
   const headline = gameState.endReason === "courage" ? "Courage lost" : "Buried"
 

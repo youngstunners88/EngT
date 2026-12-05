@@ -75,3 +75,57 @@ The owner confirmed the 8 tracks are theirs. Downloaded, stripped metadata, loud
 encoded 128 kbps → `public/audio/music/track-0..7.mp3` (21 MB, was 29 MB). `hooks/use-background-music.ts` now serves them
 locally: music works offline and no longer depends on Vercel. Files: hook, `LICENCES.md`, `claude-pack/creative-tools/CONTEXT.md`,
 skill `engt-music-sfx`, `hooks/CONTEXT.md`.
+
+## 2026-12-05 (night) — "Speak to Survive": the adventure build (branch `feat/adventure`)
+
+**Why** — owner: "still boring and too similar to any other tetris game … the word is not even being spelled out …
+no encouragement to speak … stakes too low … most of our work is gonna be in the animation." Brief: `NEXT-SESSION-ADVENTURE.md`.
+
+**Owner answers (§3)** — Groq Whisper and Orpheus enabled; ElevenLabs **paid Starter** key added to `EngT/.env.local`,
+≤ 6,000 characters approved for hero voices; design-skill installs not confirmed in this session.
+
+**Change**
+- **Engine** — `lib/engine/rules.ts` (new, pure, 15 tests): word encounters (`wordSeq`, `word-summoned`), the **fuse**
+  (10 pieces, −1 per 2 floors, min 6; boss −2) → **Gloom Surge** (2 junk rows, −1 Courage, timeout miss, the word comes back after
+  the next one), **Courage** (3 hearts; also lost to a snare in danger; regained by a gem blasted by voice, 5 spoken in a row,
+  a boss win), **Voice Blast** (all the word's letters in the bottom half, ≥ 2×length cells, 800×streak, hit-stop 90 ms),
+  **Spell-Cast**, **Hype** (speech only: +35 / +25 / +10 close / +10 loud) → **FEVER** 10 s (gravity −40%, ×2 points, "Hard"
+  track), **boss floors** every 3rd floor (long next-tier word, snares ×2, voice −34%, word −12%, lines −5%; win bursts all junk,
+  +1 Courage, new realm). Feel baseline: 7-bag, rotation in the piece box with wall kicks. `hooks/use-game-state.ts` is now
+  timers only: `freeze(ms)` hit-stop, Summon slow-down (gravity ×0.5 while the word is spelled), Fever slow-mo.
+- **Speech** — `lib/speech-match.ts` (pure, 6 tests: exact, close by edit distance or sound code, spelled letters incl.
+  "eff eye ess aitch", noise). `app/api/speech/check` (Groq Whisper → ElevenLabs Scribe only if `ELEVENLABS_STT=1`; 1 MB cap
+  enforced while streaming, 4 s timeout, target validated, nothing stored or logged). `hooks/use-speech-check.ts`:
+  push-to-talk (hold Enter / the mic), MediaRecorder + Web Speech in parallel for a live caption, waveform, loudness.
+- **Encounter** — `hooks/use-encounter.ts`: Lumen names every letter (Piper letter clips) with rising ticks, the word slams
+  together and is said, then "Say it!". Close → "Again, slowly" + slow clip; wrong → what was heard + the word; silence → "Louder!".
+- **Learner v2** — `spoken` event `{verdict, attempts, engine}`, `WordStat.spokenCorrect`, `flags.tutorialDone`; speaking =
+  SM-2 quality 5 (mastery +2); `migrateProfile` keeps v1 profiles (test). Bridge records from `history` keyed by `wordSeq`
+  (fixes D9: fuse timeouts are recorded as misses).
+- **Animation** — `components/fx-canvas.tsx` (Pixi 8, lazy): pooled particles (cap 1,500 phone / 3,000 desktop, ×0.2 reduced
+  motion), shockwave rings, Fever embers, letters arcing into the Word Book. GSAP: kinetic spell-out letters and slam, camera punch
+  (`usePunch`), heart/boss-bar hits, cast moods. Tone.js **not** added: the WebAudio synth got letter ticks, slam, Fever riser,
+  boss drums, crowd roar, heart crack and fuse fizz instead (one less 5 MB dependency).
+- **Cast** — `components/cast/`: original SVG rigs (Lumen, Snag, Glint, Rumble, the Gloom) with body/eyes/brows/mouth groups,
+  idle breathe + blink, moods (cheer, taunt, hurt, defeated), **lip-flap from the real voice amplitude** (AnalyserNode in
+  `use-announcer.ts`). The Gloom is fog rising from the floor (blend: lighten, so cells stay readable), a full face on boss floors.
+- **UI** — `encounter-banner.tsx` (fuse with spark, kinetic letters, mic, waveform, caption, coaching), `stakes-hud.tsx`
+  (Courage, Hype/Fever, boss bar, Word Book), `tutorial.tsx` (5 voiced steps ≤ 30 s, skippable, mic explained before the
+  browser prompt), `run-summary.tsx` (spoken / typed / missed, Fevers, bosses, **Say them again** round). Phone: the mic is in
+  the touch pad, pause moved to the header. Title: **Word Tower**.
+- **Voice** — 161 Piper clips (letters, slow words, 36 new lines). `scripts/render-voice-el.mjs` (`npm run voice:el`, dry run
+  by default) renders hero voices to `public/audio/voice-el/` (2,296 characters); the announcer prefers them via its manifest
+  and falls back to Piper. **Not rendered yet**: the auto-mode guard blocked spending credits on a peer session's relay of the
+  approval — the owner runs `npm --prefix EngT run voice:el -- --yes`.
+- **Tooling** — Vitest (`npm test`, 35 tests). `next.config.mjs` `distDir` from `NEXT_DIST_DIR` so a second dev server can run
+  from this folder (`engt-adventure` launch config on :3130).
+
+**Verified (browser, 1024×768 and 375×667)** — no scroll at both sizes; tutorial → summon spell-out → "Say it!"; simulated
+speech (`window.__engtSay`) gives close → slow repeat (+10 Hype), loud correct → Voice Blast (11 cells), 11 spoken words →
+streaks, Fever, level 3 boss (GARDEN), two more → "Gloom defeated!" + realm 1; not speaking → fuse warning → Gloom Surge →
+"Courage lost" summary; review round records `spoken` events. Groq Whisper through the route heard "Fish.", "Beautiful.",
+"Music." from Piper clips; oversize uploads → 413 (with and without content-length).
+
+**Not verified** — a real microphone (no mic in the browser pane); 60 fps (the pane was hidden, so rAF was throttled — measure
+on a phone); reduced-motion paths (code-reviewed only); ElevenLabs clips (not rendered); vosk-browser offline recogniser
+(not built — next step for offline speech).

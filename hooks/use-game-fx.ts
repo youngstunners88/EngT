@@ -417,6 +417,10 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
     const top = [...fresh].sort((a, b) => PRIORITY[b.type] - PRIORITY[a.type])[0]
     const cue = cueFor(top)
     if (cue) announce(top.id, cue, PRIORITY[top.type], top.type === "redemption" || top.type === "boss-spawn" ? 2400 : 1700)
+    // Fever deserves its own moment even when a Voice Blast took the callout in the same batch.
+    if (top.type !== "fever-start" && fresh.some((e) => e.type === "fever-start")) {
+      later(() => announce(-Date.now(), { lineId: pick(linesWithPrefix("fever-")).id, title: "FEVER!", tone: "violet" }, 9, 2000), 1500)
+    }
     if (burstItems.length) setBursts({ key: top.id, items: burstItems })
     if (punchPower > 0) setPunch({ key: top.id, power: punchPower })
     const mp = moodPick as { cast: CastKey; mood: CastMood; p: number } | null

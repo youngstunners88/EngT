@@ -39,9 +39,25 @@ export function pickLine(prefix: string): string {
   return list[Math.floor(Math.random() * list.length)]?.id ?? prefix
 }
 
-const lineUrl = (id: string) => `/audio/voice/${id}.mp3`
-const wordUrl = (wordId: string, slow = false) => `/audio/words/${wordId}${slow ? "-slow" : ""}.mp3`
-const letterUrl = (letter: string) => `/audio/letters/${letter.toLowerCase()}.mp3`
+/**
+ * Hero voices (ElevenLabs, pre-rendered by `npm run voice:el`) win when public/audio/voice-el/manifest.json lists
+ * the clip; anything missing falls back to the offline Piper clips. Loaded once per page.
+ */
+type ElManifest = { lines: Record<string, string>; letters: Record<string, string>; words: Record<string, string>; slow: Record<string, string> }
+let EL: ElManifest | null = null
+let elLoading: Promise<void> | null = null
+function loadElManifest() {
+  if (elLoading || typeof window === "undefined") return elLoading
+  elLoading = fetch("/audio/voice-el/manifest.json")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((m: ElManifest | null) => void (EL = m))
+    .catch(() => undefined)
+  return elLoading
+}
+
+const lineUrl = (id: string) => EL?.lines[id] ?? `/audio/voice/${id}.mp3`
+const wordUrl = (wordId: string, slow = false) => (slow ? EL?.slow[wordId] : EL?.words[wordId]) ?? `/audio/words/${wordId}${slow ? "-slow" : ""}.mp3`
+const letterUrl = (letter: string) => EL?.letters[letter.toLowerCase()] ?? `/audio/letters/${letter.toLowerCase()}.mp3`
 
 interface ClipSpec {
   url: string
@@ -130,10 +146,12 @@ export function useAnnouncer(onSpeakingChange?: (speaking: boolean) => void): An
     return el
   }, [])
 
-  // Warm the cache with every line and letter so the first callout isn't late.
+  // Warm the cache with every line and letter so the first callout isn't late (after the hero-voice manifest).
   useEffect(() => {
-    for (const id of LINES.keys()) clip(lineUrl(id))
-    for (const l of "abcdefghijklmnopqrstuvwxyz") clip(letterUrl(l))
+    void Promise.resolve(loadElManifest()).then(() => {
+      for (const id of LINES.keys()) clip(lineUrl(id))
+      for (const l of "abcdefghijklmnopqrstuvwxyz") clip(letterUrl(l))
+    })
   }, [clip])
 
   const setTalking = useCallback((v: boolean, who: CastKey | null = null) => {

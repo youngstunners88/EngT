@@ -12,11 +12,17 @@ Screens and presentational pieces. Components **compose hooks and render**; rule
 | `board-fx.tsx` | Shared living-board visuals: `ShakeFrame` (replays shakes without remounting), `BoardFxOverlay` (flash, light beam, callouts), gem/snare/junk cell classes |
 | `arena-hud.tsx` | HUD pieces: `WordPanel`, `HeatMeter` (combo/streak), `NextPiece`, `Stat`, `Legend` |
 | `coach-insight.tsx`, `layer-badge.tsx` | Read-only displays |
-| `touch-pad.tsx` | On-screen buttons (pointer events; move and soft drop repeat while held) |
+| `touch-pad.tsx` | On-screen buttons (pointer events; move and soft drop repeat while held) + the hold-to-talk **Say it** mic |
+| `encounter-banner.tsx` | The word encounter: fuse, kinetic spell-out letters (GSAP), definition / coaching, mic + waveform + what was heard. Replaces `WordPanel` in play |
+| `stakes-hud.tsx` | `CourageHearts`, `HypeMeter` (Fever), `BossBar`, `WordBook` (`data-wordbook` = where letters fly), `Heat` |
+| `cast/` | SVG cast rigs (`characters.tsx`), the GSAP rig driver with lip-flap (`rig.tsx`), where they stand (`cast-stage.tsx`: `BoardCast`, `LumenPanel`) |
+| `fx-canvas.tsx` | Pixi 8 canvas over the arena: particles, rings, Fever embers, letters → Word Book. Lazy-loaded; pauses with the game |
+| `tutorial.tsx` | First-run, voiced, skippable (flag `tutorialDone` in the learner store) |
+| `run-summary.tsx` | End-of-run Word Book + "Say them again" review round |
 | `particle-effects.tsx`, `evolving-background.tsx` | Visual feedback only |
 | `ui/` | shadcn-generated primitives — don't hand-edit |
 
 Rules
 - Both shells must offer the same game: if you change one, change the other, or move the shared logic into a hook.
-- Input: letters type the target word. Hotkeys use non-letter keys (Esc = pause; R/Enter restart only after game over).
+- Input: letters type the target word. Hotkeys use non-letter keys (Esc = pause; **hold Enter = Say it!** during play; Enter restarts only after game over).
 - Both shells call **one** hook, `useGameSession` (`hooks/use-game-session.ts`), which wires picker → engine → learning bridge → audio, music, announcer, countdown, fx. Shells add only layout and input.

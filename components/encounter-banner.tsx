@@ -71,12 +71,12 @@ export function EncounterBanner({ gameState, encounter, typedWord, speech, canSp
     gsap.fromTo(el, { scale: 1.35, letterSpacing: "0.4em" }, { scale: 1, letterSpacing: "0.12em", duration: 0.55, ease: "elastic.out(1, 0.45)" })
   }, [encounter.phase, encounter.key])
 
-  // If the summon was skipped / held, show every letter.
+  // If the summon was skipped / held, or the run ended mid-spell, show every letter.
   useEffect(() => {
-    if (encounter.phase === "summon") return
+    if (encounter.phase === "summon" && !gameState.gameOver) return
     const el = lettersRef.current
     if (el) gsap.set(el.querySelectorAll("[data-letter]"), { opacity: 1, y: 0, scale: 1 })
-  }, [encounter.phase, encounter.key])
+  }, [encounter.phase, encounter.key, gameState.gameOver])
 
   const heard = speech.last && speech.last.heard ? speech.last.heard : null
   const coach = encounter.coach
@@ -106,7 +106,7 @@ export function EncounterBanner({ gameState, encounter, typedWord, speech, canSp
       <div className="flex items-center justify-between gap-2">
         <div className={`uppercase tracking-[0.22em] font-bold flex items-center gap-1.5 ${compact ? "text-[9px]" : "text-[11px]"} ${boss ? "text-rose-300" : warn ? "text-rose-300 animate-pulse" : "text-amber-300/80"}`}>
           {boss && <Skull className="w-3.5 h-3.5" />}
-          {boss ? "Boss word" : encounter.phase === "say" ? "Say it!" : "Listen…"}
+          {boss ? (gameState.boss && gameState.events.some((e) => e.type === "boss-spawn" && e.wordId === gameState.targetWord.id) ? "Boss word" : "Boss floor") : encounter.phase === "say" ? "Say it!" : "Listen…"}
           <span className="text-white/40 normal-case tracking-normal font-medium whitespace-nowrap">· fuse {fuse.left}</span>
         </div>
         <button
