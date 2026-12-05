@@ -191,3 +191,17 @@ export function summarize(profile: LearnerProfile): LearnerSummary {
 function clamp(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, n))
 }
+
+/**
+ * A cached coach briefing is only valid if nothing has been played since it was written.
+ * Otherwise the pre-game screen would describe an older version of the learner.
+ */
+export function freshBriefing(profile: LearnerProfile): LearnerProfile["lastBriefing"] {
+  const briefing = profile.lastBriefing
+  if (!briefing) return null
+  let lastPlayedAt = 0
+  for (const e of profile.recentEvents) {
+    if (e.type === "session_ended" && e.at > lastPlayedAt) lastPlayedAt = e.at
+  }
+  return briefing.generatedAt > lastPlayedAt ? briefing : null
+}

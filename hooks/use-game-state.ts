@@ -46,9 +46,30 @@ function canMovePiece(piece: Piece, newRow: number, newCol: number, board: (Boar
   })
 }
 
-export function useGameState(difficulty: "easy" | "medium" | "hard") {
+export interface UseGameStateOptions {
+  /** When true the drop loop and all player actions are frozen. */
+  isPaused?: boolean
+  /**
+   * Chooses the next target word. Injected by the learning layer
+   * (see hooks/use-learning-session.ts). Falls back to random selection.
+   * The engine never imports the learner model directly.
+   * Returning undefined means "no opinion yet" → random pick.
+   */
+  pickWord?: (exclude: WordData[]) => WordData | undefined
+}
+
+export function useGameState(difficulty: "easy" | "medium" | "hard", options: UseGameStateOptions = {}) {
+  const pausedRef = useRef(false)
+  pausedRef.current = options.isPaused ?? false
+  const pickWordRef = useRef(options.pickWord)
+  pickWordRef.current = options.pickWord
+  const pickWord = useCallback(
+    (exclude: WordData[]) => pickWordRef.current?.(exclude) ?? getRandomWord(difficulty, exclude),
+    [difficulty],
+  )
+
   const [gameState, setGameState] = useState<GameState>(() => {
-    const initialTargetWord = getRandomWord(difficulty, [])
+    const initialTargetWord = pickWord([])
     return {
       board: Array(20).fill(null).map(() => Array(10).fill(null)),
       currentPiece: null,
@@ -197,7 +218,7 @@ export function useGameState(difficulty: "easy" | "medium" | "hard") {
         newWordsCompleted += 1
         newLearnedWords.push(prev.targetWord)
         showAnimation = true
-        newTargetWord = getRandomWord(difficulty, newLearnedWords)
+        newTargetWord = pickWord(newLearnedWords)
 
         return {
           ...prev,
@@ -224,7 +245,7 @@ export function useGameState(difficulty: "easy" | "medium" | "hard") {
         level: Math.floor((prev.lines + completedLines.length) / 10) + 1,
       }
     })
-  }, [difficulty, checkForCompletedWords, highlightCompletedWord])
+  }, [pickWord, checkForCompletedWords, highlightCompletedWord])
 
   useEffect(() => {
     if (gameState.showWordAnimation) {
@@ -237,6 +258,7 @@ export function useGameState(difficulty: "easy" | "medium" | "hard") {
 
   const movePiece = useCallback(
     (direction: "left" | "right" | "down") => {
+      if (pausedRef.current) return
       setGameState((prev) => {
         if (!prev.currentPiece || prev.gameOver) return prev
         const deltaCol = direction === "left" ? -1 : direction === "right" ? 1 : 0
@@ -259,6 +281,7 @@ export function useGameState(difficulty: "easy" | "medium" | "hard") {
   )
 
   const rotatePiece = useCallback(() => {
+    if (pausedRef.current) return
     setGameState((prev) => {
       if (!prev.currentPiece || prev.gameOver) return prev
       const rotatedBlocks = prev.currentPiece.blocks.map((block) => ({
@@ -279,6 +302,7 @@ export function useGameState(difficulty: "easy" | "medium" | "hard") {
   }, [movePiece])
 
   const hardDrop = useCallback(() => {
+    if (pausedRef.current) return
     setGameState((prev) => {
       if (!prev.currentPiece || prev.gameOver) return prev
       let newRow = prev.currentPiece.row
@@ -293,12 +317,13 @@ export function useGameState(difficulty: "easy" | "medium" | "hard") {
   }, [placePiece])
 
   const completeTargetWord = useCallback(() => {
+    if (pausedRef.current) return
     setGameState((prev) => {
       if (prev.gameOver) return prev
       const newStreak = prev.streak + 1
       const newWordsCompleted = prev.wordsCompleted + 1
       const newLearnedWords = [...prev.learnedWords, prev.targetWord]
-      const newTargetWord = getRandomWord(difficulty, newLearnedWords)
+      const newTargetWord = pickWord(newLearnedWords)
       const newScore = prev.score + 500 * newStreak
       return {
         ...prev,
@@ -316,10 +341,10 @@ export function useGameState(difficulty: "easy" | "medium" | "hard") {
         showWordAnimation: true,
       }
     })
-  }, [difficulty])
+  }, [pickWord])
 
   const resetGame = useCallback(() => {
-    const newTargetWord = getRandomWord(difficulty, [])
+    const newTargetWord = pickWord([])
     lastDropRef.current = Date.now()
     setGameState({
       board: Array(20).fill(null).map(() => Array(10).fill(null)),
@@ -336,12 +361,17 @@ export function useGameState(difficulty: "easy" | "medium" | "hard") {
       completedWords: [],
       showWordAnimation: false,
     })
-  }, [difficulty])
+  }, [pickWord])
 
   // Game loop using refs to avoid stale closures
   useEffect(() => {
     const gameLoop = setInterval(() => {
       const now = Date.now()
+      if (pausedRef.current) {
+        // Hold the drop timer so the piece doesn't fall instantly on resume.
+        lastDropRef.current = now
+        return
+      }
       if (now - lastDropRef.current > dropTimeRef.current) {
         lastDropRef.current = now
         setGameState((prev) => {

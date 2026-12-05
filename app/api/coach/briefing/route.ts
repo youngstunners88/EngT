@@ -98,7 +98,8 @@ export async function POST(req: Request) {
       focusWords: output.focusWords,
     })
   } catch (error) {
-    console.error("[v0] coach briefing AI call failed, falling back to deterministic briefing:", error)
+    // Expected when no AI_GATEWAY_API_KEY is set — the fallback is a supported mode, not a crash.
+    console.warn("[coach] AI briefing unavailable, using deterministic fallback:", (error as Error)?.name ?? error)
     const fallback = buildDeterministicBriefing(body)
     return Response.json({
       generatedAt: Date.now(),

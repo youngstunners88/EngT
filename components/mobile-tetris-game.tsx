@@ -10,6 +10,8 @@ import { useGameState } from "@/hooks/use-game-state"
 import { useAudio } from "@/hooks/use-audio"
 import { useElevenLabsVoice } from "@/hooks/use-elevenlabs-voice"
 import { useBackgroundMusic } from "@/hooks/use-background-music"
+import { useAdaptiveWordPicker, useLearningSession } from "@/hooks/use-learning-session"
+import type { UseLearnerReturn } from "@/hooks/use-learner"
 import { Button } from "@/components/ui/button"
 import { 
   Volume2, VolumeX, Music, Music2, Mic, MicOff, 
@@ -19,14 +21,18 @@ import {
 interface MobileTetrisGameProps {
   difficulty: "easy" | "medium" | "hard"
   onBackToMenu: () => void
+  learner: UseLearnerReturn
 }
 
-export function MobileTetrisGame({ difficulty, onBackToMenu }: MobileTetrisGameProps) {
-  const { gameState, actions } = useGameState(difficulty)
+export function MobileTetrisGame({ difficulty, onBackToMenu, learner }: MobileTetrisGameProps) {
+  const [isPaused, setIsPaused] = useState(false)
+  const pickWord = useAdaptiveWordPicker(difficulty, learner)
+  const { gameState, actions } = useGameState(difficulty, { isPaused, pickWord })
+  const session = useLearningSession(difficulty, gameState, learner)
   const audio = useAudio()
   const voice = useElevenLabsVoice()
   const music = useBackgroundMusic(0.25)
-  const [isPaused, setIsPaused] = useState(false)
+  const typingInputRef = useRef<HTMLInputElement>(null)
   const [audioEnabled, setAudioEnabled] = useState(true)
   const [particleTrigger, setParticleTrigger] = useState<"word-complete" | "streak" | "level-up" | "game-over" | null>(null)
   const [typedWord, setTypedWord] = useState("")
@@ -92,28 +98,57 @@ export function MobileTetrisGame({ difficulty, onBackToMenu }: MobileTetrisGameP
     }
   }, [gameState.targetWord.word])
 
-  // Keyboard typing handler
+  // One typing path for both physical keyboards and the phone's soft keyboard.
+  const typeLetter = useCallback(
+    (raw: string) => {
+      if (gameState.gameOver || isPaused) return
+      if (!/^[a-zA-Z]$/.test(raw)) return
+      const target = gameState.targetWord.word.toLowerCase()
+      const nextTyped = typedWord + raw.toLowerCase()
+      if (target.startsWith(nextTyped)) {
+        setTypedWord(nextTyped)
+        if (audioEnabled) audio.playPieceMove()
+        if (nextTyped === target) {
+          setTypedWord("")
+          actions.completeTargetWord()
+        }
+      } else {
+        setTypedWord("")
+      }
+    },
+    [gameState.gameOver, gameState.targetWord.word, isPaused, typedWord, actions, audioEnabled, audio],
+  )
+
+  // Physical keyboard (tablets with keyboards, narrow desktop windows)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (gameState.gameOver || isPaused) return
-      if (e.key.length === 1 && /[a-zA-Z]/.test(e.key)) {
-        const letter = e.key.toLowerCase()
-        const target = gameState.targetWord.word.toLowerCase()
-        const nextTyped = typedWord + letter
-        if (target.startsWith(nextTyped)) {
-          setTypedWord(nextTyped)
-          if (nextTyped === target) {
-            setTypedWord("")
-            actions.completeTargetWord()
-          }
-        } else {
-          setTypedWord("")
-        }
-      }
+      // The hidden input handles its own text; don't double-count.
+      if (e.target === typingInputRef.current) return
+      if (e.key.length === 1) typeLetter(e.key)
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [gameState.gameOver, gameState.targetWord.word, isPaused, typedWord, actions])
+  }, [typeLetter])
+
+  const handleSoftKeyboardInput = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const value = e.target.value
+      e.target.value = ""
+      for (const ch of value) typeLetter(ch)
+    },
+    [typeLetter],
+  )
+
+  const handleRestart = useCallback(() => {
+    setTypedWord("")
+    session.restartSession()
+    actions.resetGame()
+  }, [session, actions])
+
+  const handleBackToMenu = useCallback(() => {
+    session.endSession()
+    onBackToMenu()
+  }, [session, onBackToMenu])
 
   // Line clear effect
   useEffect(() => {
@@ -240,8 +275,9 @@ export function MobileTetrisGame({ difficulty, onBackToMenu }: MobileTetrisGameP
             </Button>
             
             <Button 
-              onClick={onBackToMenu} 
+              onClick={handleBackToMenu} 
               size="sm" 
+              aria-label="Back to menu"
               className="bg-blue-600/80 text-white h-8 px-3 transition-all duration-300"
             >
               <Home className="w-3.5 h-3.5" />
@@ -249,9 +285,21 @@ export function MobileTetrisGame({ difficulty, onBackToMenu }: MobileTetrisGameP
           </div>
         </div>
 
-        {/* Typing Word Display */}
+        {/* Typing Word Display — tap to open the phone keyboard */}
         <div className="mb-3 flex justify-center">
-          <div className="glass-dark rounded-lg px-4 py-2 border border-amber-400/30 select-none">
+          <label className="glass-dark rounded-lg px-4 py-2 border border-amber-400/30 select-none cursor-text relative">
+            <input
+              ref={typingInputRef}
+              type="text"
+              inputMode="text"
+              autoCapitalize="off"
+              autoCorrect="off"
+              autoComplete="off"
+              spellCheck={false}
+              aria-label={`Type the word ${gameState.targetWord.word}`}
+              onChange={handleSoftKeyboardInput}
+              className="absolute inset-0 w-full h-full opacity-0"
+            />
             <div className="flex items-center gap-1 text-lg font-mono tracking-[0.2em] justify-center">
               <Keyboard className="w-3.5 h-3.5 text-amber-400/60 mr-1" />
               {gameState.targetWord.word.toUpperCase().split("").map((letter, i) => {
@@ -273,7 +321,10 @@ export function MobileTetrisGame({ difficulty, onBackToMenu }: MobileTetrisGameP
                 )
               })}
             </div>
-          </div>
+            <div className="text-[10px] text-white/40 text-center mt-0.5 uppercase tracking-wider">
+              {typedWord.length === 0 ? "Tap here to type the word" : `${typedWord.length} / ${gameState.targetWord.word.length}`}
+            </div>
+          </label>
         </div>
 
         {/* Game Board */}
@@ -328,7 +379,7 @@ export function MobileTetrisGame({ difficulty, onBackToMenu }: MobileTetrisGameP
 
         {/* Reset */}
         <Button 
-          onClick={() => { setTypedWord(""); actions.resetGame() }} 
+          onClick={handleRestart} 
           className="w-full bg-gradient-to-r from-rose-600 to-rose-500 hover:from-rose-500 hover:to-rose-400 text-white shadow-lg transition-all duration-300" 
           size="lg"
         >

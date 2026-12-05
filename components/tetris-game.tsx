@@ -9,6 +9,9 @@ import { useGameState } from "@/hooks/use-game-state"
 import { useAudio } from "@/hooks/use-audio"
 import { useElevenLabsVoice } from "@/hooks/use-elevenlabs-voice"
 import { useBackgroundMusic } from "@/hooks/use-background-music"
+import { useAdaptiveWordPicker, useLearningSession } from "@/hooks/use-learning-session"
+import type { UseLearnerReturn } from "@/hooks/use-learner"
+import { CoachInsight } from "./coach-insight"
 import { Button } from "@/components/ui/button"
 import { 
   Volume2, VolumeX, Music, Music2, Mic, MicOff, 
@@ -19,14 +22,17 @@ import {
 interface TetrisGameProps {
   difficulty: "easy" | "medium" | "hard"
   onBackToMenu: () => void
+  learner: UseLearnerReturn
 }
 
-export function TetrisGame({ difficulty, onBackToMenu }: TetrisGameProps) {
-  const { gameState, actions } = useGameState(difficulty)
+export function TetrisGame({ difficulty, onBackToMenu, learner }: TetrisGameProps) {
+  const [isPaused, setIsPaused] = useState(false)
+  const pickWord = useAdaptiveWordPicker(difficulty, learner)
+  const { gameState, actions } = useGameState(difficulty, { isPaused, pickWord })
+  const session = useLearningSession(difficulty, gameState, learner)
   const audio = useAudio()
   const voice = useElevenLabsVoice()
   const music = useBackgroundMusic(0.25)
-  const [isPaused, setIsPaused] = useState(false)
   const [audioEnabled, setAudioEnabled] = useState(true)
   const [particleTrigger, setParticleTrigger] = useState<"word-complete" | "streak" | "level-up" | "game-over" | null>(null)
   const [typedWord, setTypedWord] = useState("")
@@ -96,14 +102,32 @@ export function TetrisGame({ difficulty, onBackToMenu }: TetrisGameProps) {
     setParticleTrigger(null)
   }, [])
 
+  const handleRestart = useCallback(() => {
+    setTypedWord("")
+    session.restartSession()
+    actions.resetGame()
+  }, [session, actions])
+
+  const handleBackToMenu = useCallback(() => {
+    session.endSession()
+    onBackToMenu()
+  }, [session, onBackToMenu])
+
   // Keyboard controls
   const handleKeyPress = useCallback(
     (event: KeyboardEvent) => {
+      // Letters are reserved for typing the target word, so hotkeys use non-letter keys.
+      // Exception: after game over typing is off, so R also restarts.
       if (gameState.gameOver) {
-        if (event.key === "r" || event.key === "R") actions.resetGame()
+        if (event.key === "r" || event.key === "R" || event.key === "Enter") handleRestart()
         return
       }
-      if (isPaused && event.key.toLowerCase() !== "p") return
+      if (event.key === "Escape") {
+        event.preventDefault()
+        setIsPaused((p) => !p)
+        return
+      }
+      if (isPaused) return
 
       // Handle letter typing for word completion
       if (event.key.length === 1 && /[a-zA-Z]/.test(event.key)) {
@@ -148,25 +172,9 @@ export function TetrisGame({ difficulty, onBackToMenu }: TetrisGameProps) {
           actions.hardDrop()
           if (audioEnabled) audio.playPieceDrop()
           break
-        case "p":
-        case "P":
-          event.preventDefault()
-          setIsPaused((p) => !p)
-          break
-        case "r":
-        case "R":
-          event.preventDefault()
-          setTypedWord("")
-          actions.resetGame()
-          break
-        case "m":
-        case "M":
-          event.preventDefault()
-          music.toggle()
-          break
       }
     },
-    [gameState.gameOver, gameState.targetWord.word, gameState.streak, isPaused, typedWord, actions, audioEnabled, audio, music],
+    [gameState.gameOver, gameState.targetWord.word, isPaused, typedWord, actions, audioEnabled, audio, handleRestart],
   )
 
   useEffect(() => {
@@ -252,7 +260,7 @@ export function TetrisGame({ difficulty, onBackToMenu }: TetrisGameProps) {
                   ? "bg-purple-600/80 border-purple-500 hover:bg-purple-500" 
                   : "bg-slate-700/80 border-slate-600 hover:bg-slate-600"
               } text-white backdrop-blur-sm transition-all duration-300`}
-              title="Toggle background music (M)"
+              title="Toggle background music"
             >
               {music.isPlaying ? <Music className="w-4 h-4" /> : <Music2 className="w-4 h-4" />}
             </Button>
@@ -293,25 +301,25 @@ export function TetrisGame({ difficulty, onBackToMenu }: TetrisGameProps) {
               variant="outline"
               size="sm"
               className="bg-amber-600/80 border-amber-500 hover:bg-amber-500 text-white backdrop-blur-sm transition-all duration-300"
-              title="Pause (P)"
+              title="Pause (Esc)"
             >
               {isPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
             </Button>
 
             {/* Reset */}
             <Button
-              onClick={() => { setTypedWord(""); actions.resetGame() }}
+              onClick={handleRestart}
               variant="outline"
               size="sm"
               className="bg-rose-600/80 border-rose-500 hover:bg-rose-500 text-white backdrop-blur-sm transition-all duration-300"
-              title="Reset (R)"
+              title="Restart"
             >
               <RotateCcw className="w-4 h-4" />
             </Button>
 
             {/* Menu */}
             <Button
-              onClick={onBackToMenu}
+              onClick={handleBackToMenu}
               size="sm"
               className="bg-blue-600/80 border-blue-500 hover:bg-blue-500 text-white backdrop-blur-sm transition-all duration-300"
             >
@@ -361,14 +369,14 @@ export function TetrisGame({ difficulty, onBackToMenu }: TetrisGameProps) {
               <div className="mt-4 text-center">
                 <div className="inline-flex items-center gap-2 bg-amber-500/90 text-white px-6 py-3 rounded-xl font-semibold shadow-lg backdrop-blur-sm animate-pulse">
                   <Pause className="w-5 h-5" />
-                  PAUSED - Press P to Resume
+                  PAUSED - Press Esc to Resume
                 </div>
               </div>
             )}
             {gameState.gameOver && (
               <div className="mt-4 text-center">
                 <div className="inline-flex items-center gap-2 bg-rose-500/90 text-white px-6 py-3 rounded-xl font-semibold shadow-lg backdrop-blur-sm">
-                  GAME OVER - Press R to Restart
+                  GAME OVER - Press R or Enter to Restart
                 </div>
               </div>
             )}
@@ -380,6 +388,15 @@ export function TetrisGame({ difficulty, onBackToMenu }: TetrisGameProps) {
               gameState={gameState}
               onSpeakWord={handleSpeakWord}
             />
+            {learner.summary && (
+              <div className="mt-4">
+                <CoachInsight
+                  summary={learner.summary}
+                  briefing={learner.profile?.lastBriefing ?? null}
+                  currentTargetWord={gameState.targetWord.word}
+                />
+              </div>
+            )}
           </div>
         </div>
 
@@ -397,9 +414,9 @@ export function TetrisGame({ difficulty, onBackToMenu }: TetrisGameProps) {
               <p><kbd className="px-2 py-1 bg-white/10 rounded text-xs font-mono">Space</kbd> Hard drop</p>
             </div>
             <div className="space-y-2">
-              <p><kbd className="px-2 py-1 bg-white/10 rounded text-xs font-mono">P</kbd> Pause/Resume</p>
-              <p><kbd className="px-2 py-1 bg-white/10 rounded text-xs font-mono">M</kbd> Toggle music</p>
-              <p><kbd className="px-2 py-1 bg-white/10 rounded text-xs font-mono">R</kbd> Reset game</p>
+              <p><kbd className="px-2 py-1 bg-white/10 rounded text-xs font-mono">A–Z</kbd> Type the target word to clear it</p>
+              <p><kbd className="px-2 py-1 bg-white/10 rounded text-xs font-mono">Esc</kbd> Pause/Resume</p>
+              <p><kbd className="px-2 py-1 bg-white/10 rounded text-xs font-mono">R</kbd> / <kbd className="px-2 py-1 bg-white/10 rounded text-xs font-mono">Enter</kbd> Restart after game over</p>
             </div>
           </div>
         </div>

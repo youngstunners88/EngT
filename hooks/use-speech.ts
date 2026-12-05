@@ -25,8 +25,9 @@ export function useSpeech(preferredLang = "en-US"): SpeakApi {
 
   // Load voices (asynchronously on some browsers)
   useEffect(() => {
-    const synth = getSynth()
-    if (!synth) return
+    const maybeSynth = getSynth()
+    if (!maybeSynth) return
+    const synth: SpeechSynthesis = maybeSynth
 
     function loadVoices() {
       const list = synth.getVoices()

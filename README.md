@@ -60,14 +60,14 @@ git clone https://github.com/youngstunners88/English-Tetris.git
 cd English-Tetris
 
 # Install dependencies
-pnpm install
+npm install
 
 # Set up environment variables
 cp .env.example .env.local
 # Edit .env.local with your API keys
 
 # Run development server
-pnpm dev
+npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) in your browser.
@@ -133,9 +133,11 @@ The SM-2 spaced repetition algorithm schedules reviews optimally.
 | `↑` | Rotate piece |
 | `↓` | Soft drop |
 | `Space` | Hard drop |
-| `P` | Pause/Resume |
-| `R` | Reset game |
-| `M` | Toggle music |
+| `A`–`Z` | Type the target word to clear it |
+| `Esc` | Pause/Resume |
+| `R` / `Enter` | Restart (after game over) |
+
+Letters are reserved for typing, so pause/restart use non-letter keys. Music and restart-mid-game are on the header buttons.
 
 ---
 

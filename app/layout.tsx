@@ -5,9 +5,8 @@ import { Analytics } from '@vercel/analytics/next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'v0 App',
-  description: 'Created with v0',
-  generator: 'v0.app',
+  title: 'EngT — Letter Tetris',
+  description: 'Learn English vocabulary by spelling words with falling letter blocks. An adaptive coach brings back the words you miss.',
   icons: {
     icon: [
       {
@@ -35,13 +34,12 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head>
-        <style>{`
-html {
-  font-family: ${GeistSans.style.fontFamily};
-  --font-sans: ${GeistSans.variable};
-  --font-mono: ${GeistMono.variable};
-}
-        `}</style>
+        {/* dangerouslySetInnerHTML avoids a hydration mismatch: React escapes quotes in text children on the server only. */}
+        <style
+          dangerouslySetInnerHTML={{
+            __html: `html { font-family: ${GeistSans.style.fontFamily}; --font-sans: ${GeistSans.variable}; --font-mono: ${GeistMono.variable}; }`,
+          }}
+        />
       </head>
       <body>
         {children}

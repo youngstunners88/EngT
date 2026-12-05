@@ -9,9 +9,9 @@ What this pack does:
 - Gives Claude a routing map for planning, gameplay, curriculum, AI-learning, and implementation work
 
 How to use it:
-1. Copy `CLAUDE.md` into the repository root.
-2. Copy the folder structure alongside the codebase.
-3. Point Claude Code at the repo root and let it read the relevant CONTEXT.md file before editing.
+1. Claude Code starts at `EngT/CLAUDE.md` (the root router). It routes into this pack for product intent.
+2. This pack is already in place beside the codebase. Nothing needs copying.
+3. Read the relevant CONTEXT.md before editing.
 4. Keep gameplay local and deterministic; use external APIs only for optional services like TTS or content generation.
 
 Important:
