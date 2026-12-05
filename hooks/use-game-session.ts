@@ -12,8 +12,11 @@ import { useBackgroundMusic } from "@/hooks/use-background-music"
 import { useAnnouncer } from "@/hooks/use-announcer"
 import { useCountdown, useGameFx } from "@/hooks/use-game-fx"
 import { useAdaptiveWordPicker, useLearningSession } from "@/hooks/use-learning-session"
+import { useEncounter } from "@/hooks/use-encounter"
+import { type SpeechOutcome, useSpeechCheck } from "@/hooks/use-speech-check"
 import type { UseLearnerReturn } from "@/hooks/use-learner"
 import type { Difficulty } from "@/types/learner"
+import type { WordData } from "@/types/game"
 
 type ParticleTrigger = "word-complete" | "streak" | "level-up" | "game-over" | null
 
@@ -26,17 +29,65 @@ export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn
 
   const music = useBackgroundMusic(0.35, { autoPlay: true })
   const announcer = useAnnouncer(music.setDucked)
-  const countdown = useCountdown(runKey, announcer)
+  // First run: Lumen's tutorial holds the countdown until it's done or skipped.
+  const [tutorial, setTutorial] = useState<boolean>(() => !learner.profile?.flags?.tutorialDone)
+  const countdown = useCountdown(runKey, announcer, tutorial)
 
   const pickWord = useAdaptiveWordPicker(difficulty, learner)
   const { gameState, actions } = useGameState(difficulty, { isPaused: isPaused || countdown.active, pickWord })
   const session = useLearningSession(difficulty, gameState, learner)
   const audio = useAudio()
   const fx = useGameFx(gameState, { audio, audioEnabled, isPaused, announcer })
+  const { encounter, react } = useEncounter(gameState, { announcer, audio, audioEnabled, hold: countdown.active || tutorial })
+
+  // ── Say it! ──
+  const onSpeech = useCallback(
+    (r: SpeechOutcome) => {
+      react(r)
+      void learner.recordSpoken(gameState.targetWord, r.verdict, encounter.attempts + 1, r.engine)
+      if (r.verdict === "correct") actions.completeBySpeech("correct", { loud: r.loud })
+      else if (r.verdict === "spelled") actions.completeBySpeech("spelled", { loud: r.loud })
+      else if (r.verdict === "close") actions.speechClose()
+    },
+    [react, learner, gameState.targetWord, encounter.attempts, actions],
+  )
+  const speech = useSpeechCheck(gameState.targetWord.word, onSpeech)
+  const canSpeak = !gameState.gameOver && !isPaused && !countdown.active && !tutorial
+  const talkStart = useCallback(() => {
+    if (!canSpeak) return
+    announcer.hush()
+    void speech.start()
+  }, [canSpeak, announcer, speech])
+  const talkStop = useCallback(() => speech.stop(), [speech])
+
+  // Dev / playtest hook: window.__engtSay("fish") pretends the mic heard it.
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production") return
+    const w = window as unknown as { __engtSay?: (t: string) => void }
+    w.__engtSay = (t: string) => speech.simulate(t)
+    return () => {
+      delete w.__engtSay
+    }
+  }, [speech])
+
+  /** A "Say them again" attempt from the Word Book summary. */
+  const reviewSpoken = useCallback(
+    (word: WordData, r: SpeechOutcome, attempts: number) => {
+      void learner.recordSpoken(word, r.verdict, attempts, r.engine)
+      if (r.verdict === "correct" || r.verdict === "spelled") void learner.recordWordCompleted(word, difficulty, 0, 5)
+    },
+    [learner, difficulty],
+  )
+
+  const finishTutorial = useCallback(() => {
+    setTutorial(false)
+    void learner.setFlag("tutorialDone", true)
+  }, [learner])
 
   // Music tension follows the danger line.
-  const { setTense } = music
-  useEffect(() => setTense(gameState.danger && !gameState.gameOver), [gameState.danger, gameState.gameOver, setTense])
+  const { setTense, setMode } = music
+  useEffect(() => setMode(gameState.gameOver ? "normal" : gameState.fever ? "fever" : gameState.boss ? "boss" : "normal"), [gameState.fever, gameState.boss, gameState.gameOver, setMode])
+  useEffect(() => setTense((gameState.danger || gameState.fever || gameState.boss !== null) && !gameState.gameOver), [gameState.danger, gameState.fever, gameState.boss, gameState.gameOver, setTense])
 
   // Particles for the big moments.
   const prev = useRef({ words: gameState.wordsCompleted, level: gameState.level, over: gameState.gameOver })
@@ -119,6 +170,16 @@ export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn
     toggleAudio: useCallback(() => setAudioEnabled((v) => !v), []),
     music,
     announcer,
+    encounter,
+    speech,
+    canSpeak,
+    talkStart,
+    talkStop,
+    audio,
+    tutorial,
+    finishTutorial,
+    reviewSpoken,
+    replayTutorial: useCallback(() => setTutorial(true), []),
   }
 }
 

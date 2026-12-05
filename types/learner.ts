@@ -32,6 +32,8 @@ export interface WordStat {
   exposures: number
   completes: number
   misses: number
+  /** Times said aloud correctly (added v2; migrated to 0). */
+  spokenCorrect: number
 
   /** Average time-to-complete in milliseconds (only counts successful completions). */
   avgCompleteMs: number
@@ -48,6 +50,8 @@ export type LearnerEvent =
   | { type: "word_shown"; at: number; wordId: string; word: string }
   | { type: "word_completed"; at: number; wordId: string; word: string; timeToCompleteMs: number }
   | { type: "word_missed"; at: number; wordId: string; word: string; reason: "timeout" | "game_over" | "skipped" }
+  /** A "Say it!" attempt. verdict = what the matcher decided; engine = which recogniser heard it. */
+  | { type: "spoken"; at: number; wordId: string; word: string; verdict: "correct" | "close" | "spelled" | "wrong"; attempts: number; engine: string }
 
 /**
  * The full learner profile. This is the "data the system has about THIS player"
@@ -70,6 +74,11 @@ export interface LearnerProfile {
 
   /** Cached AI briefing for the most recent pre-game screen. */
   lastBriefing: CoachBriefing | null
+
+  /** Profile schema version (v1 had no field). */
+  version: number
+  /** One-off UI flags, e.g. the first-run tutorial. */
+  flags: { tutorialDone?: boolean; micExplained?: boolean }
 }
 
 /**
@@ -134,6 +143,7 @@ export function makeNewWordStat(word: WordData, difficulty: Difficulty, now: num
     exposures: 0,
     completes: 0,
     misses: 0,
+    spokenCorrect: 0,
     avgCompleteMs: 0,
     firstSeenAt: now,
     lastSeenAt: now,

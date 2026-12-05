@@ -32,13 +32,17 @@ const words = [...wordsSrc.matchAll(/id:\s*"([^"]+)",\s*word:\s*"([^"]+)"/g)].ma
 
 const voiceDir = join(root, "public/audio/voice")
 const wordDir = join(root, "public/audio/words")
+const letterDir = join(root, "public/audio/letters")
+mkdirSync(letterDir, { recursive: true })
 mkdirSync(voiceDir, { recursive: true })
 mkdirSync(wordDir, { recursive: true })
 const tmp = join(tmpdir(), `engt-voice-${process.pid}.wav`)
 
-function render(text, filter, out) {
+function render(text, filter, out, lengthScale = 1) {
   if (!force && existsSync(out)) return "skip"
-  const p = spawnSync(piper, ["-m", model, "-f", tmp, "--sentence-silence", "0.05"], { input: text, encoding: "utf8" })
+  const args = ["-m", model, "-f", tmp, "--sentence-silence", "0.05"]
+  if (lengthScale !== 1) args.push("--length-scale", String(lengthScale))
+  const p = spawnSync(piper, args, { input: text, encoding: "utf8" })
   if (p.status !== 0) throw new Error(`piper failed for "${text}": ${p.stderr}`)
   // Trim leading silence, apply the character, encode small mono MP3.
   const af = `silenceremove=start_periods=1:start_threshold=-45dB,${filter},loudnorm=I=-15:TP=-1.5:LRA=11`
@@ -47,7 +51,7 @@ function render(text, filter, out) {
   return "ok"
 }
 
-const manifest = { lines: {}, words: {} }
+const manifest = { lines: {}, words: {}, slow: {}, letters: {} }
 let made = 0
 for (const line of announcer.lines) {
   const ch = announcer.characters[line.character]
@@ -61,9 +65,21 @@ for (const w of words) {
   if (render(w.word, announcer.characters.word.filter, out) === "ok") made++
   manifest.words[w.id] = `/audio/words/${w.id}.mp3`
 }
+// Slow pronunciation for "close" attempts, and Lumen's letter names for the spell-out.
+for (const w of words) {
+  const out = join(wordDir, `${w.id}-slow.mp3`)
+  if (render(w.word, announcer.characters.word.filter, out, 1.6) === "ok") made++
+  manifest.slow[w.id] = `/audio/words/${w.id}-slow.mp3`
+}
+for (const [letter, said] of Object.entries(announcer.letters ?? {})) {
+  const out = join(letterDir, `${letter}.mp3`)
+  if (render(said, announcer.characters.light.filter, out) === "ok") made++
+  manifest.letters[letter] = `/audio/letters/${letter}.mp3`
+}
 writeFileSync(join(voiceDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n")
 if (existsSync(tmp)) rmSync(tmp)
 
-const size = [...Object.values(manifest.lines), ...Object.values(manifest.words)]
+const all = [...Object.values(manifest.lines), ...Object.values(manifest.words), ...Object.values(manifest.slow), ...Object.values(manifest.letters)]
+const size = all
   .reduce((n, p) => n + statSync(join(root, "public", p)).size, 0)
-console.log(`voice: ${made} rendered, ${announcer.lines.length + words.length} total, ${(size / 1024).toFixed(0)} KB`)
+console.log(`voice: ${made} rendered, ${all.length} total, ${(size / 1024).toFixed(0)} KB`)

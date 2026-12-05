@@ -20,6 +20,20 @@ export interface AudioFunctions {
   playBurst: (intensity: number) => void
   playRedemption: () => void
   playHeartbeat: () => void
+  /** Spell-out tick: note `i` of `n` climbs a major scale. */
+  playLetterTick: (i: number, n: number) => void
+  /** The whole word slams together. */
+  playSlam: () => void
+  /** Rising sweep into Fever. */
+  playFeverRiser: () => void
+  /** Boss entrance / hit drums. */
+  playBossDrum: (hits?: number) => void
+  /** A Courage heart cracks. */
+  playHeartCrack: () => void
+  /** Crowd roar, 0..1 (swells with Hype). */
+  playCrowd: (level: number) => void
+  /** Fuse fizz near the end. */
+  playFuseFizz: () => void
 }
 
 // Musical note frequencies (in Hz)
@@ -300,6 +314,48 @@ export function useAudio(): AudioFunctions {
       playHeartbeat: () => {
         playTone(55, 0.14, "sine", 0.45)
         playTone(50, 0.16, "sine", 0.35, 170)
+      },
+
+      playLetterTick: (i: number, n: number) => {
+        const scale = [NOTES.C5, NOTES.D5, NOTES.E5, NOTES.G5, NOTES.A5, NOTES.C6, NOTES.C6 * 1.122, NOTES.C6 * 1.26, NOTES.C6 * 1.5, NOTES.C6 * 1.68]
+        const f = scale[Math.min(i, scale.length - 1)] * (n > 7 ? 0.5 : 1)
+        playTone(f, 0.16, "triangle", 0.22)
+        playTone(f * 2, 0.08, "sine", 0.08, 20)
+      },
+
+      playSlam: () => {
+        playNoise(0.25, 0.5, 900)
+        playTone(NOTES.C3, 0.35, "square", 0.25)
+        playChord([NOTES.C5, NOTES.E5, NOTES.G5, NOTES.C6], 0.6, 0.12)
+      },
+
+      playFeverRiser: () => {
+        for (let k = 0; k < 10; k++) playTone(220 * Math.pow(2, k / 6), 0.14, "sawtooth", 0.08, k * 70)
+        playNoise(0.9, 0.25, 4000, 200, "highpass")
+        playChord([NOTES.C5, NOTES.E5, NOTES.G5, NOTES.C6], 1.0, 0.08, 720)
+      },
+
+      playBossDrum: (hits = 3) => {
+        for (let k = 0; k < hits; k++) {
+          playTone(48, 0.35, "sine", 0.6, k * 260)
+          playNoise(0.18, 0.4, 300, k * 260)
+        }
+      },
+
+      playHeartCrack: () => {
+        playNoise(0.12, 0.6, 5000, 0, "highpass")
+        playTone(NOTES.E4, 0.25, "sawtooth", 0.2, 40)
+        playTone(NOTES.B3, 0.4, "sawtooth", 0.2, 180)
+      },
+
+      playCrowd: (level: number) => {
+        const v = Math.max(0.1, Math.min(level, 1))
+        playNoise(1.1, 0.18 + v * 0.3, 1400, 0, "bandpass")
+        playNoise(0.8, 0.1 + v * 0.2, 2600, 150, "bandpass")
+      },
+
+      playFuseFizz: () => {
+        playNoise(0.18, 0.25, 6000, 0, "highpass")
       },
 
       playBackgroundMusic: () => {

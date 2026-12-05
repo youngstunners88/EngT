@@ -11,13 +11,15 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { GameEvent, GameState } from "@/types/game"
 import type { AudioFunctions } from "@/hooks/use-audio"
-import { type AnnouncerApi, lineById, linesWithPrefix, speakerName } from "@/hooks/use-announcer"
+import { type AnnouncerApi, type CastKey, lineById, linesWithPrefix, speakerName } from "@/hooks/use-announcer"
 
 export type FxTone = "gold" | "red" | "white" | "cyan" | "violet"
 
 export interface Callout {
   key: number
   speaker: string
+  /** Which cast member says it (drives their face on screen). */
+  cast: CastKey
   title: string
   line: string
   tone: FxTone
@@ -41,6 +43,25 @@ export interface FxState {
   trail: { key: number; cells: { row: number; col: number }[]; rows: number } | null
   /** Floating score numbers. */
   popups: Popup[]
+  /** Particle bursts for the canvas layer: cells (board coords) that just exploded. Keyed per batch. */
+  bursts: { key: number; items: Burst[] } | null
+  /** Camera punch (arena wrapper), 0..1 strength. */
+  punch: { key: number; power: number } | null
+  /** Letters flying from the board / banner into the Word Book. */
+  fly: { key: number; word: string; how: "spoken" | "spelled" | "typed" | "burst" } | null
+  /** Which cast member reacts and how (cheer / taunt / hurt …), for the SVG rigs. */
+  mood: { key: number; cast: CastKey; mood: CastMood } | null
+}
+
+export type CastMood = "cheer" | "taunt" | "hurt" | "defeated" | "talk" | "alarm"
+
+export interface Burst {
+  cells: { row: number; col: number }[]
+  tone: FxTone
+  /** 0..1: particle count and speed. */
+  power: number
+  /** Shockwave ring from the centre of the cells. */
+  ring?: boolean
 }
 
 interface Options {
@@ -54,6 +75,19 @@ const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]
 
 /** Highest priority event in a batch gets the callout and the voice. */
 const PRIORITY: Record<GameEvent["type"], number> = {
+  "boss-defeated": 12,
+  "boss-spawn": 11,
+  "voice-blast": 10,
+  "gloom-surge": 10,
+  "fever-start": 9,
+  "spell-cast": 8,
+  "boss-hit": 7,
+  "courage-gained": 6,
+  "courage-lost": 5,
+  "fuse-warning": 4,
+  "fever-end": 3,
+  "speech-close": 1,
+  "word-summoned": 0,
   redemption: 10,
   snare: 9,
   defused: 8,
@@ -89,6 +123,28 @@ interface Cue {
 function cueFor(e: GameEvent): Cue | null {
   const r = (prefix: string) => pick(linesWithPrefix(prefix)).id
   switch (e.type) {
+    case "voice-blast":
+      return { lineId: r("perfect-"), title: `Voice Blast +${e.points ?? 0}`, tone: "white", thenWordId: e.wordId, suffix: (e.word ?? "").toUpperCase() }
+    case "spell-cast":
+      return { lineId: "spellcast-1", title: `Spell-Cast +${e.points ?? 0}`, tone: "cyan", thenWordId: e.wordId, suffix: (e.word ?? "").toUpperCase() }
+    case "gloom-surge":
+      return { lineId: r("surge-"), title: "Gloom Surge", tone: "red" }
+    case "courage-lost":
+      return { lineId: (e.count ?? 1) <= 0 ? "courage-out" : "courage-lost", title: "Courage −1", tone: "red" }
+    case "courage-gained":
+      return { lineId: "courage-gained", title: "Courage +1", tone: "gold" }
+    case "fuse-warning":
+      return { lineId: r("fuse-"), title: `Fuse: ${e.count} left`, tone: "red" }
+    case "fever-start":
+      return { lineId: r("fever-"), title: "FEVER!", tone: "violet" }
+    case "fever-end":
+      return { lineId: "fever-end", title: "Fever over", tone: "violet" }
+    case "boss-spawn":
+      return { lineId: r("boss-"), title: "The Gloom rises", tone: "red" }
+    case "boss-hit":
+      return { lineId: r("boss-hit-"), title: `Boss −${e.count ?? 0}%`, tone: "gold" }
+    case "boss-defeated":
+      return { lineId: "boss-down", title: "Gloom defeated!", tone: "white" }
     case "redemption":
       return { lineId: r("redemption-"), title: `Redemption +${e.points ?? 0}`, tone: "white", thenWordId: e.wordId, suffix: (e.word ?? "").toUpperCase() }
     case "snare":
@@ -126,6 +182,10 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
   const [beamKey, setBeamKey] = useState<number | null>(null)
   const [trail, setTrail] = useState<FxState["trail"]>(null)
   const [popups, setPopups] = useState<Popup[]>([])
+  const [bursts, setBursts] = useState<FxState["bursts"]>(null)
+  const [punch, setPunch] = useState<FxState["punch"]>(null)
+  const [fly, setFly] = useState<FxState["fly"]>(null)
+  const [mood, setMood] = useState<FxState["mood"]>(null)
   const lastSeenRef = useRef(gameState.eventSeq)
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([])
   const popKeyRef = useRef(1_000_000)
@@ -142,6 +202,7 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
       if (!line) return
       const c: Callout = {
         key,
+        cast: line.character as CastKey,
         speaker: speakerName(line.character),
         title: cue.title,
         line: cue.suffix ? `${line.text} ${cue.suffix}` : line.text,
@@ -181,9 +242,103 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
     }
     const ghost = (e: GameEvent, tone: FxTone) =>
       e.cells?.forEach((c) => newGhosts.push([`${c.row}:${c.col}`, { letter: c.letter, tone }]))
+    const burstItems: Burst[] = []
+    const boom = (e: GameEvent, tone: FxTone, power: number, ring = false) => {
+      if (e.cells?.length) burstItems.push({ cells: e.cells.map(({ row, col }) => ({ row, col })), tone, power, ring })
+    }
+    let punchPower = 0
+    let moodPick: { cast: CastKey; mood: CastMood; p: number } | null = null
+    const feel = (cast: CastKey, m: CastMood, p: number) => {
+      if (!moodPick || p > moodPick.p) moodPick = { cast, mood: m, p }
+    }
 
     for (const e of fresh) {
       switch (e.type) {
+        case "voice-blast":
+          bump(3)
+          flashTone = "white"
+          ghost(e, "gold")
+          boom(e, "gold", 1, true)
+          punchPower = Math.max(punchPower, 1)
+          sfx(() => {
+            audio.playBurst(1)
+            audio.playCrowd(0.9)
+          })
+          vibrate([30, 40, 90])
+          if (e.word) setFly({ key: e.id, word: e.word, how: "spoken" })
+          feel("light", "cheer", 10)
+          break
+        case "spell-cast":
+          bump(2)
+          flashTone = flashTone ?? "cyan"
+          ghost(e, "cyan")
+          boom(e, "cyan", 0.7, true)
+          punchPower = Math.max(punchPower, 0.6)
+          sfx(() => {
+            audio.playBurst(0.8)
+            audio.playCrowd(0.6)
+          })
+          if (e.word) setFly({ key: e.id, word: e.word, how: "spelled" })
+          feel("light", "cheer", 8)
+          break
+        case "gloom-surge":
+          bump(3)
+          flashTone = "red"
+          punchPower = Math.max(punchPower, 0.8)
+          sfx(() => audio.playSnare())
+          vibrate([80, 40, 160])
+          feel("stack", "taunt", 10)
+          break
+        case "courage-lost":
+          sfx(() => audio.playHeartCrack())
+          feel("light", "hurt", 4)
+          break
+        case "courage-gained":
+          flashTone = flashTone ?? "gold"
+          sfx(() => audio.playGem())
+          feel("light", "cheer", 5)
+          break
+        case "fuse-warning":
+          sfx(() => audio.playFuseFizz())
+          feel("snare", "taunt", 3)
+          break
+        case "fever-start":
+          flashTone = "violet"
+          punchPower = Math.max(punchPower, 0.5)
+          sfx(() => {
+            audio.playFeverRiser()
+            audio.playCrowd(1)
+          })
+          feel("light", "cheer", 9)
+          break
+        case "boss-spawn":
+          bump(3)
+          flashTone = "red"
+          punchPower = Math.max(punchPower, 1)
+          sfx(() => audio.playBossDrum(4))
+          vibrate([100, 60, 100, 60, 200])
+          feel("stack", "taunt", 11)
+          break
+        case "boss-hit":
+          bump(2)
+          sfx(() => audio.playBossDrum(1))
+          feel("stack", "hurt", 7)
+          break
+        case "boss-defeated":
+          bump(3)
+          flashTone = "white"
+          ghost(e, "white")
+          boom(e, "white", 1, true)
+          setBeamKey(e.id)
+          later(() => setBeamKey((k) => (k === e.id ? null : k)), 1300)
+          punchPower = 1
+          sfx(() => {
+            audio.playRedemption()
+            audio.playCrowd(1)
+          })
+          feel("stack", "defeated", 12)
+          later(() => announce(-Date.now(), { lineId: "boss-won", title: "New floor!", tone: "gold" }, 10, 2200), 2000)
+          break
         case "crash":
           bump(e.intensity > 0.75 ? 2 : 1)
           sfx(() => audio.playCrash(e.intensity))
@@ -198,6 +353,11 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
           bump(e.count === 4 ? 3 : e.count && e.count >= 2 ? 2 : 1)
           if (e.count === 4) flashTone = flashTone ?? "white"
           ghost(e, "white")
+          boom(e, "white", Math.min(0.3 + (e.count ?? 1) * 0.18, 1), e.count === 4)
+          if (e.count === 4) {
+            punchPower = Math.max(punchPower, 0.7)
+            feel("quake", "talk", 6)
+          }
           sfx(() => audio.playCrash(0.5 + e.intensity * 0.5))
           vibrate(e.count === 4 ? [40, 30, 80] : 30)
           break
@@ -206,6 +366,7 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
           flashTone = "red"
           sfx(() => audio.playSnare())
           vibrate([60, 40, 120])
+          feel("snare", "taunt", 9)
           break
         case "defused":
           flashTone = flashTone ?? "cyan"
@@ -215,12 +376,16 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
           flashTone = flashTone ?? "gold"
           sfx(() => audio.playGem())
           vibrate([10, 20, 10])
+          feel("gem", "cheer", 5)
           break
         case "word-burst":
         case "letter-strike":
           bump(2)
           flashTone = flashTone ?? "cyan"
           ghost(e, e.type === "word-burst" ? "gold" : "cyan")
+          boom(e, e.type === "word-burst" ? "gold" : "cyan", 0.6)
+          if (e.word) setFly({ key: e.id, word: e.word, how: e.type === "word-burst" ? "burst" : "typed" })
+          feel("light", "talk", 6)
           sfx(() => audio.playBurst(e.intensity))
           vibrate([20, 30, 40])
           break
@@ -233,6 +398,7 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
           bump(2)
           flashTone = "white"
           ghost(e, "white")
+          boom(e, "white", 0.9, true)
           setBeamKey(e.id)
           later(() => setBeamKey((k) => (k === e.id ? null : k)), 1300)
           sfx(() => audio.playRedemption())
@@ -240,6 +406,7 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
           break
         case "danger":
           flashTone = flashTone ?? "violet"
+          feel("stack", "taunt", 3)
           break
         case "relief":
           break
@@ -249,7 +416,11 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
 
     const top = [...fresh].sort((a, b) => PRIORITY[b.type] - PRIORITY[a.type])[0]
     const cue = cueFor(top)
-    if (cue) announce(top.id, cue, PRIORITY[top.type], top.type === "redemption" ? 2400 : 1700)
+    if (cue) announce(top.id, cue, PRIORITY[top.type], top.type === "redemption" || top.type === "boss-spawn" ? 2400 : 1700)
+    if (burstItems.length) setBursts({ key: top.id, items: burstItems })
+    if (punchPower > 0) setPunch({ key: top.id, power: punchPower })
+    const mp = moodPick as { cast: CastKey; mood: CastMood; p: number } | null
+    if (mp) setMood({ key: top.id, cast: mp.cast, mood: mp.mood })
 
     if (shakeLevel > 0) setShake({ key: top.id, level: shakeLevel === 3 ? "lg" : shakeLevel === 2 ? "md" : "sm" })
     if (flashTone) {
@@ -290,18 +461,22 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
     return () => clearInterval(id)
   }, [gameState.danger, isPaused, gameState.gameOver, audioEnabled, audio])
 
-  return { shake, flash, callout, ghosts, beamKey, trail, popups }
+  return { shake, flash, callout, ghosts, beamKey, trail, popups, bursts, punch, fly, mood }
 }
 
 /**
  * 3-2-1-GO before each run. While `active`, the shell holds the engine paused.
  * `runKey` changes on every restart.
  */
-export function useCountdown(runKey: number, announcer: AnnouncerApi) {
+export function useCountdown(runKey: number, announcer: AnnouncerApi, hold = false) {
   const [count, setCount] = useState<string | null>("3")
   const sayRef = useRef(announcer.say)
   sayRef.current = announcer.say
   useEffect(() => {
+    if (hold) {
+      setCount("3")
+      return
+    }
     const steps: [string, string, number][] = [
       ["3", "go-3", 0],
       ["2", "go-2", 650],
@@ -316,6 +491,6 @@ export function useCountdown(runKey: number, announcer: AnnouncerApi) {
     )
     timers.push(setTimeout(() => setCount(null), 2500))
     return () => timers.forEach(clearTimeout)
-  }, [runKey])
+  }, [runKey, hold])
   return { count, active: count !== null && count !== "GO!" }
 }

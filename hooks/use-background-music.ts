@@ -5,6 +5,9 @@ import { useCallback, useRef, useState, useEffect } from "react"
 // The owner's own tracks, served locally from public/audio/music (works offline, no Vercel).
 // Loudness-normalised to -16 LUFS, 128 kbps. Originals: EngTet 2-6, lit 1, Hard, Recording Apr5 (AddInstrumental).
 const MUSIC_TRACKS = Array.from({ length: 8 }, (_, i) => `/audio/music/track-${i}.mp3`)
+/** Special moments get their own track (owner-tunable): Fever = "Hard" (track-6); boss floors = track-7. */
+const MODE_TRACK = { fever: 6, boss: 7 } as const
+export type MusicMode = "normal" | keyof typeof MODE_TRACK
 
 export interface BackgroundMusicApi {
   isPlaying: boolean
@@ -19,6 +22,8 @@ export interface BackgroundMusicApi {
   setDucked: (ducked: boolean) => void
   /** Danger: the track speeds up and pitches up (tension). */
   setTense: (tense: boolean) => void
+  /** Fever / boss: switch to that moment's track; "normal" resumes the playlist where it left off. */
+  setMode: (mode: MusicMode) => void
 }
 
 export function useBackgroundMusic(initialVolume = 0.3, { autoPlay = false }: { autoPlay?: boolean } = {}): BackgroundMusicApi {
@@ -88,6 +93,28 @@ export function useBackgroundMusic(initialVolume = 0.3, { autoPlay = false }: { 
     a.playbackRate = tense ? 1.08 : 1
   }, [tense, currentTrack])
 
+  // Mode switch: remember the playlist position, play the moment's track, come back afterwards.
+  const [mode, setMode] = useState<MusicMode>("normal")
+  const resumeRef = useRef<{ src: string; time: number } | null>(null)
+  useEffect(() => {
+    const a = audioRef.current
+    if (!a) return
+    if (mode === "normal") {
+      const r = resumeRef.current
+      if (!r) return
+      resumeRef.current = null
+      a.src = r.src
+      a.currentTime = r.time
+    } else {
+      if (!resumeRef.current) resumeRef.current = { src: a.src, time: a.currentTime }
+      a.src = MUSIC_TRACKS[MODE_TRACK[mode]]
+    }
+    ;(a as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = false
+    a.playbackRate = mode === "fever" ? 1.08 : tense ? 1.08 : 1
+    if (isPlayingRef.current) a.play().catch(() => undefined)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode])
+
   const play = useCallback(() => {
     if (!audioRef.current) return
     
@@ -143,5 +170,6 @@ export function useBackgroundMusic(initialVolume = 0.3, { autoPlay = false }: { 
     setVolume,
     setDucked,
     setTense,
+    setMode,
   }
 }

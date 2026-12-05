@@ -5,6 +5,9 @@ import { selectNextWord } from "@/lib/mastery"
 import type { GameState, WordData } from "@/types/game"
 import type { Difficulty } from "@/types/learner"
 import type { UseLearnerReturn } from "./use-learner"
+import { WORD_LISTS } from "@/data/words"
+
+const ALL_WORDS = new Map(Object.values(WORD_LISTS).flat().map((w) => [w.id, w]))
 
 /**
  * Bridge between the game engine (use-game-state) and the learner model (use-learner).
@@ -36,14 +39,13 @@ export function useAdaptiveWordPicker(difficulty: Difficulty, learner: UseLearne
 export function useLearningSession(difficulty: Difficulty, gameState: GameState, learner: UseLearnerReturn) {
   const { recordSessionStarted, recordSessionEnded, recordWordShown, recordWordCompleted, recordWordMissed } = learner
 
-  const runRef = useRef(0)
   const sessionStartRef = useRef(0)
   const sessionOpenRef = useRef(false)
   const bestStreakRef = useRef(0)
-  const shownKeyRef = useRef<string | null>(null)
+  /** Highest encounter seq already recorded as shown, and history length already recorded. Reset on restart. */
+  const shownSeqRef = useRef(0)
+  const historySeenRef = useRef(0)
   const shownAtRef = useRef(Date.now())
-  const lastTargetRef = useRef<WordData>(gameState.targetWord)
-  const lastCompletedRef = useRef(gameState.wordsCompleted)
   const stateRef = useRef(gameState)
   stateRef.current = gameState
 
@@ -67,38 +69,38 @@ export function useLearningSession(difficulty: Difficulty, gameState: GameState,
   const restartSession = useCallback(() => {
     // A voluntary restart is not the word's fault, so it is not recorded as a miss.
     endSession()
-    runRef.current += 1
-    lastCompletedRef.current = 0
+    shownSeqRef.current = 0
+    historySeenRef.current = 0
     startSession()
   }, [endSession, startSession])
 
-  // Session start on mount. The ref guard keeps React StrictMode's double effect from counting twice.
   useEffect(() => {
     startSession()
   }, [startSession])
 
-  // Track best streak within this session.
   useEffect(() => {
     if (gameState.streak > bestStreakRef.current) bestStreakRef.current = gameState.streak
   }, [gameState.streak])
 
-  // Word completed → record against the word that WAS the target.
+  // Each resolved / missed encounter, once (history only grows within a run).
   useEffect(() => {
-    if (gameState.wordsCompleted > lastCompletedRef.current) {
-      void recordWordCompleted(lastTargetRef.current, difficulty, Date.now() - shownAtRef.current)
+    const fresh = gameState.history.slice(historySeenRef.current)
+    if (fresh.length === 0) return
+    historySeenRef.current = gameState.history.length
+    for (const h of fresh) {
+      const full = ALL_WORDS.get(h.wordId) ?? { id: h.wordId, word: h.word, definition: "" }
+      if (h.how === "missed") void recordWordMissed(full, difficulty, "timeout")
+      else void recordWordCompleted(full, difficulty, Math.max(0, h.at - shownAtRef.current), h.how === "spoken" ? 5 : 4)
     }
-    lastCompletedRef.current = gameState.wordsCompleted
-  }, [gameState.wordsCompleted, difficulty, recordWordCompleted])
+  }, [gameState.history, difficulty, recordWordCompleted, recordWordMissed])
 
-  // New target shown. Keyed by run + completion count so each target is counted exactly once.
+  // New encounter shown, keyed by wordSeq so each one counts exactly once (StrictMode-safe).
   useEffect(() => {
-    const key = `${runRef.current}:${gameState.wordsCompleted}`
-    lastTargetRef.current = gameState.targetWord
-    if (shownKeyRef.current === key || gameState.gameOver) return
-    shownKeyRef.current = key
+    if (gameState.gameOver || gameState.wordSeq <= shownSeqRef.current) return
+    shownSeqRef.current = gameState.wordSeq
     shownAtRef.current = Date.now()
     void recordWordShown(gameState.targetWord, difficulty)
-  }, [gameState.targetWord, gameState.wordsCompleted, gameState.gameOver, difficulty, recordWordShown])
+  }, [gameState.wordSeq, gameState.targetWord, gameState.gameOver, difficulty, recordWordShown])
 
   // Game over → the open target counts as a miss, then close the session.
   useEffect(() => {
