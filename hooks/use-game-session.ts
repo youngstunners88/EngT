@@ -40,6 +40,36 @@ export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn
   const fx = useGameFx(gameState, { audio, audioEnabled, isPaused, announcer })
   const { encounter, react } = useEncounter(gameState, { announcer, audio, audioEnabled, hold: countdown.active || tutorial })
 
+  // ── A game nobody is looking at must go silent ──
+  // Hiding the tab (switching tabs, minimising, a hidden preview pane) pauses the game, and music + voice follow
+  // the pause, so a forgotten tab can never keep playing in the background. Resuming is the player's choice.
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === "hidden") setIsPaused(true)
+    }
+    onHide() // opened in a background tab: start paused
+    document.addEventListener("visibilitychange", onHide)
+    window.addEventListener("pagehide", onHide)
+    return () => {
+      document.removeEventListener("visibilitychange", onHide)
+      window.removeEventListener("pagehide", onHide)
+    }
+  }, [])
+  const musicHeldRef = useRef(false)
+  const { pause: pauseMusic, play: playMusic, isPlaying: musicPlaying } = music
+  useEffect(() => {
+    if (isPaused || (gameState.gameOver && document.visibilityState === "hidden")) {
+      if (musicPlaying) {
+        musicHeldRef.current = true
+        pauseMusic()
+      }
+      announcer.hush()
+    } else if (musicHeldRef.current) {
+      musicHeldRef.current = false
+      playMusic()
+    }
+  }, [isPaused, gameState.gameOver, musicPlaying, pauseMusic, playMusic, announcer])
+
   // ── Say it! ──
   const onSpeech = useCallback(
     (r: SpeechOutcome) => {

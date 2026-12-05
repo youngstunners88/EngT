@@ -130,6 +130,8 @@ export function useBackgroundMusic(initialVolume = 0.3, { autoPlay = false }: { 
   useEffect(() => {
     if (!autoPlay) return
     const t = setTimeout(() => {
+      // Never start music in a tab nobody can see (background tab, hidden preview pane).
+      if (document.visibilityState === "hidden") return
       audioRef.current?.play().then(() => setIsPlaying(true)).catch((e) => console.warn("Music autoplay blocked:", e?.name))
     }, 150)
     return () => clearTimeout(t)
