@@ -11,8 +11,23 @@ Pure learning logic and persistence. No React, no UI.
 - `engine/adventure.ts` — tuning numbers and small pure helpers for the above (`fuseFor`, `voiceBlastCells`, `addHype`, `summonMs`, …).
 - `speech-match.ts` — did the player say the word? `matchSpeech(target, heard)` → correct / close / spelled / wrong. Pure, tested.
 - `learner-store.ts` also exports `migrateProfile` (v1 → v2: `spokenCorrect`, `flags`, `version`). Tests: `learner-store.test.ts`.
-- Tests: `npm test` (Vitest) runs every `lib/**/*.test.ts`.
+- Tests: `npm test` (Vitest) runs every `lib/**/*.test.ts`. `npm run sim` runs `lib/sim/*.spec.ts` (simulated learners).
+
+**AI Layer 3 — the game that learns you** (all pure, all tested; spec `claude-pack/planning/layer3-roadmap.md`, skill `engt-learning-loop`)
+- `event-log.ts` — the long log: IndexedDB rolling 5,000 events + daily aggregates, memory fallback. Only `learner-store.ts` uses it.
+- `learner-store.ts` — v3: `migrateProfile` v1/v2 → v3 seeds the model from existing stats (`seedModelFromStats`); export / import; briefings; custom words. Backfills the log once for migrated players.
+- `phonetics.ts` — ARPAbet from `data/phonemes.ts` or letter-to-sound rules; `alignPhonemes`, `analyseAttempt` ("fesh" → `IH>EH`), `describePattern`, vetted `ARTICULATION_TIPS`.
+- `learner-model.ts` — Elo ability (overall + spoken / typed / board) and learned word difficulty; confusion counts with opportunities and a per-phoneme window of the last 6 **unprompted** tries; letter errors; `playerSignals` (first-try rate, speed and success trends, hint dependency, frustration risk, engagement, weak patterns / letters).
+- `adaptation.ts` — the Director: `chooseWord` (SM-2 × flow fit near 80 % × phoneme targeting × teacher's list), `chooseDrill` (systematic confusions only), `adjustKnobs` (fuse, word tier mix, snares, gravity; one step per encounter, cooldown 4, hysteresis), `feedbackTone`; every decision returns a reason sentence.
+- `coach-outcomes.ts` / `coach-request.ts` — A/B arm per learner + session, hook outcomes measured before vs after, the briefing request (play data only).
+- `recalibrate.ts` — pooled batch Elo across learners (the outer loop) + Spearman.
+- `progress.ts` — the Progress / weekly-report view model and the director's reasons in plain language.
+- `word-catalog.ts` — every word by id (core 1–30, drills ≥ 1000, approved generated ≥ 1100), pools, Elo seeds from `data/tuning.json`.
+- `word-list.ts`, `lexicon.ts`, `content-validate.ts` — teacher lists and generated words: validated, never invented, fail closed without a lexicon.
+- `sim/` — personas on the real engine + model + director vs the old picker; writes `reports/sim/latest.md` and `.telemetry/sim.jsonl`.
 
 Rules
 - Extend this model; don't replace it. Spec: `claude-pack/curriculum/mastery-model.md`, `spaced-repetition.md`.
 - Changing a `WordStat` / `LearnerProfile` field needs a migration in `load()` so existing players keep their progress.
+- The engine never imports any of the Layer 3 modules: the bridge injects `pickWord` and `tune`.
+- Telemetry rule: every new event field names the decision it informs (see `types/learner.ts`).

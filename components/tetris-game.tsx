@@ -92,7 +92,7 @@ export function TetrisGame({ difficulty, onBackToMenu, learner }: TetrisGameProp
   return (
     <div className={`h-dvh w-full overflow-hidden relative flex flex-col p-3 xl:p-4 gap-3 realm-bg-${gameState.realm % 4}${gameState.fever ? " arena-fever" : ""}${gameState.boss ? " arena-boss" : ""}`}>
       <EvolvingBackground />
-      <FxCanvas fx={g.fx} paused={g.isPaused} fever={gameState.fever} />
+      <FxCanvas fx={g.fx} paused={g.isPaused} fever={gameState.fever} mastered={g.mastered} />
 
       {/* Header */}
       <DirectorOverlay g={g} />

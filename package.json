@@ -12,7 +12,11 @@
     "test": "vitest run",
     "voice:el": "node scripts/render-voice-el.mjs",
     "sim": "vitest run --config vitest.sim.config.ts",
-    "learning-run": "node --import ./scripts/lib/ts-alias.mjs scripts/learning-run.mjs"
+    "learning-run": "node --import ./scripts/lib/ts-alias.mjs scripts/learning-run.mjs",
+    "art:words": "node scripts/art/word-cards.mjs",
+    "words:propose": "node --import ./scripts/lib/ts-alias.mjs scripts/propose-words.mjs",
+    "words:approve": "node scripts/approve-words.mjs",
+    "recap": "node --import ./scripts/lib/ts-alias.mjs scripts/recap.mjs"
   },
   "dependencies": {
     "@ai-sdk/react": "^3.0.170",

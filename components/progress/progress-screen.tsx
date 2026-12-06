@@ -25,7 +25,16 @@ const TABS: { id: Panel; label: string }[] = [
 
 export function ProgressScreen({ learner }: { learner: UseLearnerReturn }) {
   const { view, download, importFile, addToLearningRun, reset } = useProgress(learner)
-  const [panel, setPanel] = useState<Panel>("stars")
+  const [panel, setPanelRaw] = useState<Panel>("stars")
+  // A soft page-turn between views (EngT SFX, synthesised; see ~/creative-hub/sfx/engt/).
+  const setPanel = (p: Panel) => {
+    if (p !== panel && typeof Audio !== "undefined") {
+      const a = new Audio("/audio/sfx/page-turn.mp3")
+      a.volume = 0.35
+      void a.play().catch(() => undefined)
+    }
+    setPanelRaw(p)
+  }
   const grownups = panel === "grownups"
   const show = (p: Panel) => (panel === p ? "flex" : grownups ? "hidden" : "hidden md:flex")
 
@@ -72,7 +81,21 @@ export function ProgressScreen({ learner }: { learner: UseLearnerReturn }) {
       ) : (
         <div className="flex-1 min-h-0 mt-3 grid gap-3 grid-cols-1 md:grid-cols-[1.35fr_1fr_1fr] md:grid-rows-2">
           <Card className={`${show("stars")} md:row-span-2`} title="Words you own" sub={`${view.ownedCount} owned · ${view.stars.length} met · grouped by first sound`}>
-            <Constellation stars={view.stars} />
+            <div className="flex w-full h-full flex-col min-h-0">
+              <div className="flex-1 min-h-0">
+                <Constellation stars={view.stars} />
+              </div>
+              {/* Medals rendered in Blender (scripts/art/trophies.py): bronze = learning (2–3), silver = owned (4), gold = mastered (5). */}
+              <ul className="flex justify-center gap-4 pt-1 text-sm tabular-nums" aria-label="Medals">
+                {([["bronze", 2, 3, "learning"], ["silver", 4, 4, "owned"], ["gold", 5, 5, "mastered"]] as const).map(([tier, lo, hi, label]) => (
+                  <li key={tier} className="flex items-center gap-1.5" title={`${label}: mastery ${lo === hi ? lo : `${lo}–${hi}`} of 5`}>
+                    <img src={`/art/trophies/${tier}.webp`} alt="" width={28} height={28} className="w-7 h-7" />
+                    <span className="font-semibold">{view.stars.filter((s) => s.mastery >= lo && s.mastery <= hi).length}</span>
+                    <span className="sr-only">{label}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </Card>
           <Card className={show("sounds")} title="Your sound map" sub="How often each sound comes out right">
             <SoundRadar points={view.radar} />

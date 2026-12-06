@@ -1,0 +1,31 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; color: #fff; text-align: center; }
+    #sounds-big { position: absolute; top: 420px; left: 0; right: 0; font: 900 300px/1 Nunito; color: #60a5fa; }
+    #sounds-label { position: absolute; top: 740px; left: 0; right: 0; font: 800 56px Nunito; }
+    #sounds-trend { position: absolute; top: 830px; left: 0; right: 0; font: 700 42px Nunito; color: #c4b5fd; }
+    #sounds-card { position: absolute; top: 980px; left: 140px; right: 140px; padding: 48px 40px; border-radius: 32px; background: rgba(255, 255, 255, 0.07); border: 2px solid rgba(255, 255, 255, 0.14); }
+    #sounds-habit-k { font: 700 36px Nunito; color: #fcd34d; text-transform: uppercase; letter-spacing: 0.12em; }
+    #sounds-habit { font: 800 48px/1.2 Nunito; margin-top: 18px; }
+    #sounds-drill { font: 700 42px Nunito; color: #86efac; margin-top: 22px; }
+  </style>
+  <div id="root" data-composition-id="sounds" data-width="1080" data-height="1920">
+    <div id="sounds-big" class="clip" data-start="0.1" data-duration="5.4" data-var-text="firstTry">78%</div>
+    <div id="sounds-label" class="clip" data-start="0.4" data-duration="5.1">of words right first try</div>
+    <div id="sounds-trend" class="clip" data-start="0.7" data-duration="4.8" data-var-text="trend">up from 64% last week</div>
+    <div id="sounds-card" class="clip" data-start="1.6" data-duration="3.9">
+      <div id="sounds-habit-k">Sound you're training</div>
+      <div id="sounds-habit" data-var-text="habit">th (think) sounding like s</div>
+      <div id="sounds-drill" data-var-text="drill">9 of 12 drills right</div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#sounds-big", { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.7, ease: "back.out(1.8)" }, 0.1);
+    tl.fromTo("#sounds-label", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.4 }, 0.4);
+    tl.fromTo("#sounds-trend", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 0.7);
+    tl.fromTo("#sounds-card", { opacity: 0, y: 80 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 1.6);
+    tl.to("#root > *", { opacity: 0, duration: 0.4, ease: "power2.in" }, 5.0);
+    window.__timelines["sounds"] = tl;
+  </script>
+</template>

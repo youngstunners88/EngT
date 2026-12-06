@@ -80,6 +80,41 @@ export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn
     }
   }, [isPaused, gameState.gameOver, musicPlaying, pauseMusic, playMusic, announcer])
 
+  // ── Layer 3 moments: a word becomes owned (mastery crosses 4) → gold word + chime; a drill starts → listen ding ──
+  const [mastered, setMastered] = useState<{ key: number; word: string } | null>(null)
+  const masteryRef = useRef<Record<string, number> | null>(null)
+  const sfxRef = useRef<Record<string, HTMLAudioElement>>({})
+  const playSfx = useCallback(
+    (name: "mastery-chime" | "drill-ding" | "page-turn", volume = 0.7) => {
+      if (!audioEnabled || typeof Audio === "undefined") return
+      const el = (sfxRef.current[name] ??= new Audio(`/audio/sfx/${name}.mp3`))
+      el.volume = volume
+      el.currentTime = 0
+      void el.play().catch(() => undefined)
+    },
+    [audioEnabled],
+  )
+  useEffect(() => {
+    const stats = learner.profile?.wordStats
+    if (!stats) return
+    const now: Record<string, number> = Object.fromEntries(Object.values(stats).map((s) => [s.wordId, s.mastery]))
+    const prevM = masteryRef.current
+    masteryRef.current = now
+    if (!prevM) return
+    const fresh = Object.values(stats).find((s) => s.mastery >= 4 && (prevM[s.wordId] ?? 0) < 4)
+    if (fresh) {
+      setMastered({ key: Date.now(), word: fresh.word })
+      playSfx("mastery-chime")
+    }
+  }, [learner.profile?.wordStats, playSfx])
+  const drillSeqRef = useRef(0)
+  useEffect(() => {
+    if (about?.drill && gameState.wordSeq !== drillSeqRef.current && !gameState.gameOver) {
+      drillSeqRef.current = gameState.wordSeq
+      playSfx("drill-ding", 0.5)
+    }
+  }, [about?.drill, gameState.wordSeq, gameState.gameOver, playSfx])
+
   // ── Say it! ──
   const onSpeech = useCallback(
     (r: SpeechOutcome) => {
@@ -226,6 +261,7 @@ export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn
     replayTutorial: useCallback(() => setTutorial(true), []),
     director,
     about,
+    mastered,
   }
 }
 

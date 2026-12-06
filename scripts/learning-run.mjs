@@ -278,6 +278,8 @@ const tuning = {
   generatedAt: new Date().toISOString(),
   source: `learning run over ${rows.length} events from ${learners.size} learners`,
   wordDifficulty: Object.fromEntries(Object.entries(cal.words).map(([id, w]) => [id, w.rating])),
+  /** First-try rate per word: the art pipeline renders cards for the hardest words first. */
+  wordFirstTry: Object.fromEntries(Object.entries(cal.words).map(([id, w]) => [id, Math.round(w.firstTryRate * 100) / 100])),
   bounds: DEFAULT_BOUNDS,
 }
 

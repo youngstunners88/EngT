@@ -129,3 +129,64 @@ streaks, Fever, level 3 boss (GARDEN), two more → "Gloom defeated!" + realm 1;
 **Not verified** — a real microphone (no mic in the browser pane); 60 fps (the pane was hidden, so rAF was throttled — measure
 on a phone); reduced-motion paths (code-reviewed only); ElevenLabs clips (not rendered); vosk-browser offline recogniser
 (not built — next step for offline speech).
+
+## 2026-12-06 — AI Layer 3: the game that learns you (branch `feat/layer3`, cut from `feat/adventure`)
+
+**Owner decisions (asked at the start)** — PR #2 retargeted to `main` (owner merges). Telemetry: **local only**, export/import
+files + a dev-only sink. **Children will play**: strictest rules (no audio anywhere, transcripts stay on device, telemetry only by
+an explicit grown-up press, no camera features). Budgets: ElevenLabs ≤ 10,000 characters (none spent), ComfyUI long runs OK,
+Blender MCP credits OK (none spent: Blender wasn't open; trophies were modelled headless for free). Teacher view: available to
+everyone for now (not a "pro" gate).
+
+**Built** (code layers unchanged: the engine still imports no model; knobs are injected)
+- **E1 capture** — v3 events (`heard`, latency, hints, `typed_error`, `resolved` with stakes + first try, `session_summary`,
+  `drill`, `hook_outcome`); every field names its decision. IndexedDB log (5,000 + daily aggregates) behind `LearnerStore`, memory
+  fallback, backfilled for migrated players. v1/v2 profiles migrate (tested; also verified live with a seeded v2 profile).
+- **E2 pronunciation** — `lib/phonetics.ts` + hand-transcribed ARPAbet (`data/phonemes.ts`), alignment, named confusions ("fesh" →
+  `IH>EH`), 29 minimal pairs with Piper clips (ids 1000–1057), drills in play with "Sound drill: PATH, not PASS" and a foil-aware
+  coach line.
+- **E3 model** — Elo ability (overall + per skill) and learned word difficulty, phoneme/letter maps, speed, hints, success trend,
+  frustration risk, engagement.
+- **E4 Director** — word choice (SM-2 × flow fit at 80 % × weak-sound targeting × teacher's list), drills, knobs (fuse, word
+  tier mix, snares, gravity: one step per encounter, cooldown 4, hysteresis), tone and hint level, a reason for everything.
+  Debug overlay: `?director`.
+- **E5 coach** — prompts as files (`v1`, `v2`), A/B arm per learner+session, hook outcomes measured before vs after, memory in
+  the prompt, **vetted articulation tips the model must quote**, server drops focus words it wasn't sent (live test caught the
+  model inventing "bark, cold, run" and giving the wrong TH tip — both fixed), zod-validated body, Groq error code + one retry.
+- **E7 outer loop** — `npm run learning-run`: pooled Elo recalibration, charted report (validated dataviz palette),
+  `tuning.proposed.json`, `--approve`. Dev sink `/api/telemetry` (404 in production).
+- **E8 surfaces** — `/progress`: constellation by sound family (GSAP reveal ported from the hub's term_map), sound map, growth
+  line, medals, reasons in plain words; grown-ups: printable weekly report, **word list from a photo** (local Tesseract, in memory)
+  or typed, never invented; download / import / delete. Recap video template (`recap/`, HyperFrames, `npm run recap`).
+- **E6 content** — `npm run words:propose` (Groq → licensed-lexicon gate → owner queue, ids ≥ 1100) and `words:approve`;
+  fails closed until a lexicon is installed (`scripts/build-lexicon.mjs`, Open English WordNet CC BY 4.0, download needs the owner).
+- **Creative hub** — Blender medals (headless Cycles, 2,576 tris), ffmpeg-synthesised SFX (mastery chime, drill ding, page turn;
+  22 KB), mastery celebration in the Pixi layer (particles form the owned word; technique from the hub's gold-particles), ComfyUI
+  word cards (data-ordered: hardest words first).
+
+**Proof — simulated learners** (`npm run sim`, 8 sessions × 5 personas, real engine; director vs old picker):
+
+| Persona | First try on / off | Timeouts on / off | Rage quits on / off | Mean frustration on / off |
+|---|---|---|---|---|
+| TH→S speaker | 76 % / 78 % (17 drills, detected at encounter 19) | 17 / 15 | 0 / 0 | 19 % / 4 % |
+| slow typer, fast speaker | 80 % / 66 % | 10 / 23 | 0 / 0 | 9 % / 28 % |
+| gives up after 2 surges | 59 % / 54 % | 28 / 19 | 5 / 7 | 45 % / 78 % |
+| advanced, bored at easy | 90 % / 98 % | 16 / 1 | 0 / 0 | 24 % / 0 % |
+| average learner | 75 % / 62 % | 24 / 34 | 0 / 0 | 23 % / 39 % |
+
+Recalibration recovers the hidden word difficulties: Spearman ρ 0.91, MAE 65 Elo. Honest reading: the director helps the three
+struggling personas a lot; it makes the game harder (more timeouts, some frustration) for the advanced player and drills the
+TH→S speaker on purpose — **owner to decide** whether the "harder" ladder should be gentler (e.g. stop at fuse −1).
+
+**"Will a provider ship this soon?"** — STT, TTS, LLM, OCR, image generation: yes → rented (Groq, Piper/ElevenLabs, Tesseract,
+SD 1.5). Per-learner confusion data, the director, outcome tracking, the sim and the approval gates: no → built here.
+
+**Found and fixed on the way** — noise drills (random vowel errors) → drills now need a systematic pattern; knob see-saw →
+hysteresis; long words flooding the confusion window → per-phoneme window of unprompted tries; a frustration "regression" that
+was a single end-of-run snapshot → mean over sessions; a leftover dev server from an earlier session holding 3 GB (stopped by the
+owner/session, not by me — the kill was blocked).
+
+**Not done / blocked** — ComfyUI on GPU: this PyTorch build has no kernels for the 920MX (CC 5.0); CPU renders take ~25 min a card,
+so only the hardest words are drawn (`npm run art:words` continues the rest overnight; or install a CUDA 11.8 PyTorch, ~2.5 GB —
+owner's call). Lexicon download, Earshot reinstall (GitHub code), Wiktionary etymologies (CC BY-SA → skipped, so no etymology
+reveal), real-microphone playtest (no mic in the pane; owner with OBS), MediaPipe mouth-shape feedback (children: camera off).

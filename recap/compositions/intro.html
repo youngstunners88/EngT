@@ -1,0 +1,21 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; text-align: center; }
+    #intro-kicker { font: 700 40px Nunito; letter-spacing: 0.18em; color: #c4b5fd; text-transform: uppercase; }
+    #intro-title { font: 900 112px/1.04 Nunito; margin: 28px 150px; background: linear-gradient(90deg, #fde68a, #facc15, #fde68a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    #intro-stats { font: 700 42px Nunito; color: #e9d5ff; margin: 0 150px; }
+  </style>
+  <div id="root" data-composition-id="intro" data-width="1080" data-height="1920">
+    <div id="intro-kicker" class="clip" data-start="0" data-duration="4" data-var-text="range">30 Nov – 6 Dec</div>
+    <div id="intro-title" class="clip" data-start="0" data-duration="4">Your week in words</div>
+    <div id="intro-stats" class="clip" data-start="1.2" data-duration="2.8"><span data-var-text="days">5</span> days · <span data-var-text="minutes">48</span> minutes of play</div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#intro-kicker", { opacity: 0.85, y: 12 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0);
+    tl.fromTo("#intro-title", { opacity: 0.9, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.8, ease: "back.out(1.6)" }, 0);
+    tl.fromTo("#intro-stats", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, 1.2);
+    tl.to(["#intro-kicker", "#intro-title", "#intro-stats"], { opacity: 0, y: -40, duration: 0.4, ease: "power2.in" }, 3.5);
+    window.__timelines["intro"] = tl;
+  </script>
+</template>

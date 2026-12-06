@@ -29,3 +29,6 @@ yarn-error.log*
 next-env.d.ts
 # Layer 3: local telemetry (never committed)
 .telemetry/
+public/recaps/
+recap/.hyperframes/
+recap/renders/

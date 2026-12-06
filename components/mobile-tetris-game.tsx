@@ -82,7 +82,7 @@ export function MobileTetrisGame({ difficulty, onBackToMenu, learner }: MobileTe
       className={`h-dvh w-full overflow-hidden relative flex flex-col px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] gap-1.5 realm-bg-${gameState.realm % 4}${gameState.fever ? " arena-fever" : ""}${gameState.boss ? " arena-boss" : ""}`}
     >
       <EvolvingBackground />
-      <FxCanvas fx={g.fx} paused={g.isPaused} fever={gameState.fever} />
+      <FxCanvas fx={g.fx} paused={g.isPaused} fever={gameState.fever} mastered={g.mastered} />
 
       <DirectorOverlay g={g} />
       <header className="relative z-10 h-8 shrink-0 flex items-center justify-between">

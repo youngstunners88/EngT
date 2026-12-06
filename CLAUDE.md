@@ -15,7 +15,9 @@ npm install          # React 18 is pinned on purpose: Next 14 requires it
 npm run dev          # http://localhost:3000  (Claude Browser preview: "engt-dev" on :3123)
 npm run typecheck    # must be 0 errors — next.config ignores type errors at build, so this is the real gate
 npm run build
-npm test             # Vitest: engine rules, speech matching, profile migration
+npm test             # Vitest: engine rules, speech matching, profile migration, Layer 3 model / director / phonetics
+npm run sim          # simulated learners on the real engine: proof the game adapts (writes reports/sim/latest.md)
+npm run learning-run # outer loop over .telemetry/ → data/tuning.proposed.json + charted report; `-- --approve` ships it
 npm run voice        # re-render announcer, letter and word clips (Piper, offline) after editing data/announcer.json or words
 npm run voice:el     # ElevenLabs hero voices: dry run + character count; `-- --yes` spends credits (ask the owner first)
 ```
@@ -62,6 +64,9 @@ Assets made with creative-hub tools enter **only** through `public/` (see §4).
 | Icons, art, music files, trailer, any media | `claude-pack/creative-tools/CONTEXT.md`, skill `engt-art-pipeline` | `public/` only | creative-hub tools (§4), ComfyUI, Blender | File lands in `public/`, is referenced by path, and is small |
 | Performance | `claude-pack/skills/performance-skill.md` | as needed | — | No dropped frames during play on mobile |
 | Secrets, API keys, security | `claude-pack/planning/security-and-api-policy.md` | `app/api/*` | `security-review` skill | No key reaches client code |
+| **AI Layer 3**: what's recorded, the learner model, the Director, drills, the coach that learns, the sim, the learning run | `lib/CONTEXT.md` (Layer 3 block) | `lib/learner-model.ts`, `lib/adaptation.ts`, `lib/phonetics.ts`, `hooks/use-learning-session.ts`, `app/api/coach/prompts/` | skill `engt-learning-loop` | `npm test` + `npm run sim` green; old profiles migrate; `?director` shows reasons in play |
+| Progress screen, weekly report, teacher word lists, data export/import | `components/CONTEXT.md` | `components/progress/*`, `lib/progress.ts`, `hooks/use-progress.ts`, `app/api/wordlist` | `dataviz` for charts; `design:design-critique` | Fits 1024×768 and 375×667 with no page scroll |
+| Generated / imported words, word cards, medals, SFX, recap video | `data/CONTEXT.md` | `data/words/`, `scripts/*`, `recap/` | skill `engt-content-pipeline` | Validated against the lexicon, licence in `LICENCES.md`, owner approved |
 | Product direction / what to build next | `claude-pack/planning/CONTEXT.md`, `claude-pack/planning/layer3-roadmap.md` | `claude-pack/docs/build-log.md` | — | Decision recorded in the build log |
 
 ## 4. Creative-hub tools (`~/creative-hub`)
