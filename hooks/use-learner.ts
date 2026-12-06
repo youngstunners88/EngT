@@ -153,6 +153,11 @@ export function useLearner() {
     [enqueue],
   )
 
+  const setCustomWords = useCallback(
+    (words: NonNullable<LearnerProfile["customWords"]>) => enqueue((store) => store.setCustomWords(words)),
+    [enqueue],
+  )
+
   const exportData = useCallback(() => storeRef.current!.exportData(), [])
   const allEvents = useCallback(() => storeRef.current!.allEvents(), [])
   const daily = useCallback(() => storeRef.current!.daily(), [])
@@ -213,6 +218,7 @@ export function useLearner() {
     recordBriefing,
     exportData,
     importData,
+    setCustomWords,
     allEvents,
     daily,
     setFlag,

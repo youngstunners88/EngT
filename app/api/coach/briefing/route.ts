@@ -38,7 +38,7 @@ const RequestSchema = z.object({
   strugglingWords: z.array(z.object({ word, definition: short(120), missRate: z.coerce.number().min(0).max(1).catch(0) })).max(6).catch([]),
   recentlyMastered: z.array(word).max(8).catch([]),
   firstTryRate: z.number().min(0).max(1).nullable().catch(null),
-  soundPatterns: z.array(z.object({ label: short(60), recent: short(40) })).max(3).catch([]),
+  soundPatterns: z.array(z.object({ label: short(60), recent: short(40), tip: short(160).nullable().catch(null) })).max(3).catch([]),
   weakLetters: z.array(z.string().regex(/^[a-z]$/)).max(3).catch([]),
   hooksWorked: z.array(word).max(5).catch([]),
   hooksDidnt: z.array(word).max(5).catch([]),
@@ -109,7 +109,8 @@ export async function POST(req: Request) {
   // Provider chain: Groq (GROQ_API_KEY) → Vercel AI Gateway (AI_GATEWAY_API_KEY) → deterministic rules.
   // Every provider is optional; the rules floor always works, so the coach never goes dark.
   const providers: { name: string; enabled: boolean; run: () => Promise<z.infer<typeof BriefingSchema>> }[] = [
-    { name: "groq", enabled: !!process.env.GROQ_API_KEY, run: () => briefWithGroq(system, prompt) },
+    // One retry: a strict-schema miss (json_validate_failed) is usually a one-off sample.
+    { name: "groq", enabled: !!process.env.GROQ_API_KEY, run: () => briefWithGroq(system, prompt).catch(() => briefWithGroq(system, prompt)) },
     {
       name: "gateway",
       enabled: !!process.env.AI_GATEWAY_API_KEY,
@@ -129,7 +130,19 @@ export async function POST(req: Request) {
   for (const provider of providers) {
     if (!provider.enabled) continue
     try {
-      const output = await provider.run()
+      const raw = await provider.run()
+      // Never let the model invent focus words: keep only words we sent, one each.
+      const allowed = new Set(focusList.map((w) => w.word))
+      const seen = new Set<string>()
+      const output = {
+        ...raw,
+        focusWords: raw.focusWords.filter((f) => {
+          const w = f.word.trim().toLowerCase()
+          if (!allowed.has(w) || seen.has(w)) return false
+          seen.add(w)
+          return true
+        }),
+      }
       return Response.json({
         generatedAt: Date.now(),
         difficulty: body.difficulty,
@@ -220,7 +233,11 @@ async function briefWithGroq(system: string, prompt: string) {
     }),
     signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
   })
-  if (!res.ok) throw new Error(`Groq HTTP ${res.status} for ${model}`)
+  if (!res.ok) {
+    // Groq's error code only (e.g. json_validate_failed); never the request or the key.
+    const code = await res.json().then((d: { error?: { code?: string } }) => d.error?.code).catch(() => undefined)
+    throw new Error(`Groq HTTP ${res.status}${code ? ` (${code})` : ""} for ${model}`)
+  }
   const data = (await res.json()) as { choices?: { message?: { content?: string } }[] }
   const content = data.choices?.[0]?.message?.content
   if (!content) throw new Error("Groq returned no content")
@@ -319,7 +336,7 @@ function buildSummaryText(body: BriefingRequest): string {
   if (body.firstTryRate !== null) lines.push(`First-try success lately: ${Math.round(body.firstTryRate * 100)}% (the game aims for 75-85%)`)
   if (body.soundPatterns.length > 0) {
     lines.push("", "Sound habits the game has heard (from their own speech attempts):")
-    for (const p of body.soundPatterns) lines.push(`  - ${p.label}: ${p.recent}`)
+    for (const p of body.soundPatterns) lines.push(`  - ${p.label}: ${p.recent}${p.tip ? `. Mouth tip to quote exactly: "${p.tip}"` : ""}`)
   }
   if (body.weakLetters.length > 0) lines.push(`Letters they often mistype: ${body.weakLetters.join(", ")}`)
   if (body.hooksWorked.length > 0) lines.push(`Memory hooks that WORKED for this player before (their accuracy rose): ${body.hooksWorked.join(", ")}`)

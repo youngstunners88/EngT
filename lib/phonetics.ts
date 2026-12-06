@@ -168,3 +168,31 @@ export function describePattern(pattern: string): string {
 export function wordHasPhoneme(word: string, phoneme: Phoneme): boolean {
   return toPhonemes(word).includes(phoneme)
 }
+
+/**
+ * Vetted mouth cues for the sounds drills target (owner-reviewable content; the coach must quote these, never invent).
+ * Keyed by the TARGET phoneme of a confusion pattern.
+ */
+export const ARTICULATION_TIPS: Record<string, string> = {
+  TH: "Put the tip of your tongue lightly between your top and bottom teeth and blow gently.",
+  DH: "Tongue tip between your teeth, then hum while you blow.",
+  V: "Rest your top teeth on your bottom lip and buzz.",
+  W: "Round your lips like a small circle; keep your teeth off your lip.",
+  F: "Top teeth on your bottom lip, then blow without buzzing.",
+  B: "Press your lips together and let your voice hum as they pop open.",
+  IH: "Short and relaxed: the i in fish. Don't smile wide.",
+  IY: "Long and smiling: the ee in sheep. Spread your lips.",
+  EH: "Open your mouth a little more than for i: the e in bed.",
+  R: "Pull your tongue back and don't let the tip touch the roof of your mouth.",
+  L: "Touch the tip of your tongue to the bumpy ridge behind your top teeth.",
+  SH: "Push your lips forward and make a quiet shh.",
+  CH: "Start with your tongue on the ridge behind your teeth, then release a short ch.",
+  Z: "Like s, but turn your voice on so it buzzes.",
+  D: "Tap your tongue tip on the ridge behind your top teeth.",
+  T: "Tap your tongue tip on the ridge, with a little puff of air.",
+  K: "Lift the back of your tongue and let a little puff of air out.",
+}
+
+export function tipFor(pattern: string): string | null {
+  return ARTICULATION_TIPS[patternPhoneme(pattern)] ?? null
+}

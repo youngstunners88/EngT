@@ -157,6 +157,8 @@ export interface LearnerProfile {
   version: number
   /** v3 · learner model (Elo, phoneme and letter maps). Rebuilt from events if missing. */
   model?: import("@/lib/learner-model").LearnerModel
+  /** v3 · a grown-up's word list (photo or typed), validated; mixed into play by the director. */
+  customWords?: import("@/lib/word-list").CustomWord[]
   /** v3 · briefings given, newest last (capped), for hook-outcome tracking. */
   briefings?: BriefingRecord[]
   /** One-off UI flags, e.g. the first-run tutorial. */

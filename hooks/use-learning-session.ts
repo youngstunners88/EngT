@@ -37,6 +37,7 @@ export function useDirector(difficulty: Difficulty, learner: UseLearnerReturn) {
         difficulty,
         pool: poolFor(difficulty),
         ...adjacentPools(difficulty),
+        assigned: profile.customWords,
         profile,
         model: profile.model ?? emptyModel(),
         ctx: MODEL_CONTEXT,

@@ -11,6 +11,7 @@ import { TouchPad } from "./touch-pad"
 import { EvolvingBackground } from "./evolving-background"
 import { NextPiece } from "./arena-hud"
 import { EncounterBanner } from "./encounter-banner"
+import { DirectorOverlay } from "./director-overlay"
 import { BossBar, CourageHearts, HypeMeter, WordBook } from "./stakes-hud"
 import { BoardCast } from "./cast/cast-stage"
 import { FxCanvas } from "./fx-canvas"
@@ -83,6 +84,7 @@ export function MobileTetrisGame({ difficulty, onBackToMenu, learner }: MobileTe
       <EvolvingBackground />
       <FxCanvas fx={g.fx} paused={g.isPaused} fever={gameState.fever} />
 
+      <DirectorOverlay g={g} />
       <header className="relative z-10 h-8 shrink-0 flex items-center justify-between">
         <div className="flex items-baseline gap-1.5">
           <h1 className="text-lg font-black bg-gradient-to-r from-amber-200 to-orange-300 bg-clip-text text-transparent">Word Tower</h1>

@@ -80,6 +80,7 @@ export interface LearnerStore {
   importData(data: LearnerExport): Promise<LearnerProfile>
   recordBriefing(rec: BriefingRecord): Promise<LearnerProfile>
   markBriefingMeasured(at: number): Promise<LearnerProfile>
+  setCustomWords(words: NonNullable<LearnerProfile["customWords"]>): Promise<LearnerProfile>
   upsertWordStat(stat: WordStat): Promise<LearnerProfile>
   setBriefing(briefing: CoachBriefing | null): Promise<LearnerProfile>
   setFlag(flag: keyof LearnerProfile["flags"], value: boolean): Promise<LearnerProfile>
@@ -163,8 +164,19 @@ class LocalLearnerStore implements LearnerStore {
     return profile
   }
 
-  allEvents() { return this.log.all() }
-  daily() { return this.log.daily() }
+  /** A migrated (v1/v2) player's log starts empty: backfill it once from the profile's recent events. */
+  private async backfill() {
+    const events = await this.log.all()
+    if (events.length > 0) return events
+    const profile = await this.load()
+    if (profile.recentEvents.length) await this.log.append(profile.recentEvents)
+    return this.log.all()
+  }
+  allEvents() { return this.backfill() }
+  async daily() {
+    await this.backfill()
+    return this.log.daily()
+  }
 
   async exportData(): Promise<LearnerExport> {
     return { kind: "engt-learner-export", exportedAt: Date.now(), profile: await this.load(), events: await this.log.all(), daily: await this.log.daily() }
@@ -187,6 +199,13 @@ class LocalLearnerStore implements LearnerStore {
   async recordBriefing(rec: BriefingRecord): Promise<LearnerProfile> {
     const profile = await this.load()
     profile.briefings = [...(profile.briefings ?? []), rec].slice(-10)
+    await this.save(profile)
+    return profile
+  }
+
+  async setCustomWords(words: NonNullable<LearnerProfile["customWords"]>): Promise<LearnerProfile> {
+    const profile = await this.load()
+    profile.customWords = words.slice(0, 60)
     await this.save(profile)
     return profile
   }

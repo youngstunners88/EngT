@@ -5,6 +5,7 @@
 import type { Difficulty, LearnerProfile, LearnerSummary } from "@/types/learner"
 import { emptyModel, playerSignals } from "./learner-model"
 import { assignArm, hookHistory } from "./coach-outcomes"
+import { tipFor } from "./phonetics"
 
 export interface BriefingRequest {
   difficulty: Difficulty
@@ -20,7 +21,7 @@ export interface BriefingRequest {
   recentlyMastered: string[]
   /** v3 memory. */
   firstTryRate: number | null
-  soundPatterns: { label: string; recent: string }[]
+  soundPatterns: { label: string; recent: string; tip: string | null }[]
   weakLetters: string[]
   hooksWorked: string[]
   hooksDidnt: string[]
@@ -42,7 +43,7 @@ export function buildBriefingRequest(difficulty: Difficulty, summary: LearnerSum
     strugglingWords: summary.strugglingWords.map((s) => ({ word: s.word, definition: s.definition, missRate: s.misses / Math.max(1, s.exposures) })),
     recentlyMastered: summary.recentlyMastered.map((s) => s.word),
     firstTryRate: sig.firstTryRate,
-    soundPatterns: sig.weakPatterns.slice(0, 3).map((w) => ({ label: w.label, recent: w.recent.n ? `${w.recent.k} of the last ${w.recent.n} tries` : `${w.count} times` })),
+    soundPatterns: sig.weakPatterns.slice(0, 3).map((w) => ({ label: w.label, recent: w.recent.n ? `${w.recent.k} of the last ${w.recent.n} tries` : `${w.count} times`, tip: tipFor(w.pattern) })),
     weakLetters: sig.weakLetters.slice(0, 3).map((l) => l.letter),
     hooksWorked: hooks.worked.slice(0, 5),
     hooksDidnt: hooks.didnt.slice(0, 5),

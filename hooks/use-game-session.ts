@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { useGameState } from "@/hooks/use-game-state"
 import { useAudio } from "@/hooks/use-audio"
 import { useBackgroundMusic } from "@/hooks/use-background-music"
-import { useAnnouncer } from "@/hooks/use-announcer"
+import { registerWordText, useAnnouncer } from "@/hooks/use-announcer"
 import { useCountdown, useGameFx } from "@/hooks/use-game-fx"
 import { useDirector, useLearningSession } from "@/hooks/use-learning-session"
 import { useEncounter } from "@/hooks/use-encounter"
@@ -33,6 +33,8 @@ export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn
   const [tutorial, setTutorial] = useState<boolean>(() => !learner.profile?.flags?.tutorialDone)
   const countdown = useCountdown(runKey, announcer, tutorial)
 
+  // Teacher-list words have no rendered clip: the announcer falls back to browser speech for them.
+  for (const w of learner.profile?.customWords ?? []) registerWordText(w.id, w.word)
   const director = useDirector(difficulty, learner)
   const { gameState, actions } = useGameState(difficulty, { isPaused: isPaused || countdown.active, pickWord: director.pickWord, tune: director.tune })
   const session = useLearningSession(difficulty, gameState, learner, director, {

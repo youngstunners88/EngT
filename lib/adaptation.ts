@@ -173,6 +173,8 @@ export function chooseDrill(model: LearnerModel, state: DirectorState, rand: () 
 export interface ChooseOptions {
   difficulty: Difficulty
   pool: WordData[]
+  /** A grown-up's word list: always in the pool, weighted like due words. */
+  assigned?: WordData[]
   /** Adjacent tiers, mixed in when the director's `tierShift` asks for them. */
   easierPool?: WordData[]
   harderPool?: WordData[]
@@ -199,7 +201,8 @@ export function chooseWord(state: DirectorState, o: ChooseOptions): { state: Dir
 
   const avoid = new Set([...o.exclude, ...state.recent.slice(-3)])
   const shift = state.tune.tierShift
-  const mixed = [...o.pool, ...(shift < 0 ? o.easierPool ?? [] : shift > 0 ? o.harderPool ?? [] : [])]
+  const assigned = new Set((o.assigned ?? []).map((w) => w.id))
+  const mixed = [...o.pool, ...(o.assigned ?? []).filter((w) => !o.pool.some((p) => p.id === w.id)), ...(shift < 0 ? o.easierPool ?? [] : shift > 0 ? o.harderPool ?? [] : [])]
   const usable = mixed.filter((w) => !avoid.has(w.id))
   const pool = usable.length ? usable : mixed
   const weak = playerSignals(o.model).weakPatterns.slice(0, 2)
@@ -211,8 +214,8 @@ export function chooseWord(state: DirectorState, o: ChooseOptions): { state: Dir
     const fit = 0.35 + flowFit(p)
     const phs = toPhonemes(word.word)
     const hit = weakPh.find((ph) => phs.includes(ph))
-    const boost = hit ? 2 : 1
-    return { word, weight: w * fit * boost, cat, p, hit }
+    const boost = (hit ? 2 : 1) * (assigned.has(word.id) ? 1.5 : 1)
+    return { word, weight: w * fit * boost, cat, p, hit, mine: assigned.has(word.id) }
   })
   const total = scored.reduce((s, x) => s + x.weight, 0)
   let r = rand() * total
@@ -223,7 +226,8 @@ export function chooseWord(state: DirectorState, o: ChooseOptions): { state: Dir
   }
   const odds = `you have about a ${Math.round(pick.p * 100)}% chance first try`
   let text: string
-  if (pick.hit) {
+  if (pick.mine && pick.cat !== "mastered") text = `“${pick.word.word}” is on your teacher's list; ${odds}.`
+  else if (pick.hit) {
     const w = weak.find((x) => x.pattern.startsWith(pick.hit + ">"))!
     text = `“${pick.word.word}” practises the sound you're working on (${w.label}); ${odds}.`
   } else if (pick.cat === "struggling") text = `“${pick.word.word}” is back because you've missed it before; ${odds}.`
