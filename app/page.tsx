@@ -4,14 +4,27 @@ import { useState, useEffect } from "react"
 import { TetrisGame } from "@/components/tetris-game"
 import { MobileTetrisGame } from "@/components/mobile-tetris-game"
 import { MainMenu } from "@/components/main-menu"
+import { LearnerBriefing } from "@/components/learner-briefing"
+import { useLearner } from "@/hooks/use-learner"
+import { freshBriefing } from "@/lib/mastery"
+import type { Difficulty } from "@/types/learner"
+
+/**
+ * Screen router: menu -> briefing -> game.
+ *
+ * The learner profile is owned here (one useLearner instance) so the briefing
+ * and the game read and write the same state. Screens stay presentational;
+ * learning logic lives in hooks/ and lib/.
+ */
+type Screen = "menu" | "briefing" | "game"
 
 export default function Home() {
-  const [gameMode, setGameMode] = useState<"menu" | "game">("menu")
-  const [difficulty, setDifficulty] = useState<"easy" | "medium" | "hard">("easy")
+  const [screen, setScreen] = useState<Screen>("menu")
+  const [difficulty, setDifficulty] = useState<Difficulty>("easy")
   const [isMobile, setIsMobile] = useState(false)
+  const learner = useLearner()
 
   useEffect(() => {
-    // Detect if device is mobile
     const checkMobile = () => {
       const isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
       const isSmallScreen = window.innerWidth <= 768
@@ -23,24 +36,38 @@ export default function Home() {
     return () => window.removeEventListener("resize", checkMobile)
   }, [])
 
-  const startGame = (selectedDifficulty: "easy" | "medium" | "hard") => {
-    setDifficulty(selectedDifficulty)
-    setGameMode("game")
+  const chooseDifficulty = (selected: Difficulty) => {
+    setDifficulty(selected)
+    setScreen("briefing")
   }
 
-  const backToMenu = () => {
-    setGameMode("menu")
-  }
+  const backToMenu = () => setScreen("menu")
+  const startGame = () => setScreen("game")
 
   return (
     <main className="min-h-screen">
-      {gameMode === "menu" ? (
-        <MainMenu onStartGame={startGame} />
-      ) : isMobile ? (
-        <MobileTetrisGame difficulty={difficulty} onBackToMenu={backToMenu} />
-      ) : (
-        <TetrisGame difficulty={difficulty} onBackToMenu={backToMenu} />
-      )}
+      {screen === "menu" && <MainMenu onStartGame={chooseDifficulty} />}
+
+      {screen === "briefing" &&
+        (learner.isLoaded && learner.summary ? (
+          <LearnerBriefing
+            difficulty={difficulty}
+            summary={learner.summary}
+            cachedBriefing={learner.profile ? freshBriefing(learner.profile) : null}
+            onBack={backToMenu}
+            onStart={startGame}
+            onBriefingReady={(b) => void learner.setBriefing(b)}
+          />
+        ) : (
+          <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white/60">Loading your progress…</div>
+        ))}
+
+      {screen === "game" &&
+        (isMobile ? (
+          <MobileTetrisGame difficulty={difficulty} onBackToMenu={backToMenu} learner={learner} />
+        ) : (
+          <TetrisGame difficulty={difficulty} onBackToMenu={backToMenu} learner={learner} />
+        ))}
     </main>
   )
 }

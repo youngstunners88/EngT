@@ -2,17 +2,9 @@
 
 import { useCallback, useRef, useState, useEffect } from "react"
 
-// Your custom music tracks - expanded playlist
-const MUSIC_TRACKS = [
-  "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/EngTet%202-e4CJG4IJ24TXKtlOqKw9da2xPwogUu.mp3",
-  "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/EngTet%203-V0U6xCrTFypLN1S3VhjMdSVH6dFdZZ.mp3",
-  "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/EngTet%204-QlfmamLfGpZm5h4GbV2eCItaDD2orm.mp3",
-  "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/EngTet%205-YTwHSnag18mChEE8OVmKXJTLiBajSw.mp3",
-  "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/EngTet%206-FzIVu5UB4JKhCD7xgRRnVPx8WDGTmn.mp3",
-  "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/lit%201-hwUqcVAKtFRgOZnwfqQ8m6QPSM4LXJ.mp3",
-  "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Hard-2ZiJGD3ygUF2wuALbMrkg0SMM0HDhT.mp3",
-  "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/49.8sRecording%28Apr5%4011_56PM%29%28AddInstrumental%29-BJT927bTEJVlpn26ToboXIHt1vdLVq.mp3",
-]
+// The owner's own tracks, served locally from public/audio/music (works offline, no Vercel).
+// Loudness-normalised to -16 LUFS, 128 kbps. Originals: EngTet 2-6, lit 1, Hard, Recording Apr5 (AddInstrumental).
+const MUSIC_TRACKS = Array.from({ length: 8 }, (_, i) => `/audio/music/track-${i}.mp3`)
 
 export interface BackgroundMusicApi {
   isPlaying: boolean
@@ -23,15 +15,21 @@ export interface BackgroundMusicApi {
   toggle: () => void
   nextTrack: () => void
   setVolume: (volume: number) => void
+  /** Duck under the announcer. */
+  setDucked: (ducked: boolean) => void
+  /** Danger: the track speeds up and pitches up (tension). */
+  setTense: (tense: boolean) => void
 }
 
-export function useBackgroundMusic(initialVolume = 0.3): BackgroundMusicApi {
+export function useBackgroundMusic(initialVolume = 0.3, { autoPlay = false }: { autoPlay?: boolean } = {}): BackgroundMusicApi {
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const [isPlaying, setIsPlaying] = useState(false)
   const [currentTrack, setCurrentTrack] = useState(0)
   const [volume, setVolumeState] = useState(initialVolume)
   const currentTrackRef = useRef(0)
   const isPlayingRef = useRef(false)
+  const [ducked, setDucked] = useState(false)
+  const [tense, setTense] = useState(false)
 
   // Keep refs in sync
   useEffect(() => { currentTrackRef.current = currentTrack }, [currentTrack])
@@ -75,12 +73,20 @@ export function useBackgroundMusic(initialVolume = 0.3): BackgroundMusicApi {
     }
   }, [currentTrack])
 
-  // Update volume when it changes
+  // Volume, ducked under the voice.
   useEffect(() => {
     if (audioRef.current) {
-      audioRef.current.volume = volume
+      audioRef.current.volume = Math.max(0, Math.min(1, volume * (ducked ? 0.35 : 1)))
     }
-  }, [volume])
+  }, [volume, ducked])
+
+  // Tension: faster and higher while the stack is in danger.
+  useEffect(() => {
+    const a = audioRef.current
+    if (!a) return
+    ;(a as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = false
+    a.playbackRate = tense ? 1.08 : 1
+  }, [tense, currentTrack])
 
   const play = useCallback(() => {
     if (!audioRef.current) return
@@ -92,6 +98,15 @@ export function useBackgroundMusic(initialVolume = 0.3): BackgroundMusicApi {
         // Browser may require user interaction first
       })
   }, [])
+
+  // Start with the game: the click that began the session counts as the user gesture browsers need.
+  useEffect(() => {
+    if (!autoPlay) return
+    const t = setTimeout(() => {
+      audioRef.current?.play().then(() => setIsPlaying(true)).catch((e) => console.warn("Music autoplay blocked:", e?.name))
+    }, 150)
+    return () => clearTimeout(t)
+  }, [autoPlay])
 
   const pause = useCallback(() => {
     if (!audioRef.current) return
@@ -126,5 +141,7 @@ export function useBackgroundMusic(initialVolume = 0.3): BackgroundMusicApi {
     toggle,
     nextTrack,
     setVolume,
+    setDucked,
+    setTense,
   }
 }

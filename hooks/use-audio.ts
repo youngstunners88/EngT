@@ -3,7 +3,7 @@
 import { useCallback, useRef, useMemo } from "react"
 
 // Define interface for audio functions
-interface AudioFunctions {
+export interface AudioFunctions {
   playSuccessCheer: () => void
   playVictoryFanfare: () => void
   playEncouragement: () => void
@@ -14,6 +14,12 @@ interface AudioFunctions {
   playBackgroundMusic: () => void
   stopBackgroundMusic: () => void
   playAmbientTones: () => void
+  playCrash: (intensity: number) => void
+  playSnare: () => void
+  playGem: () => void
+  playBurst: (intensity: number) => void
+  playRedemption: () => void
+  playHeartbeat: () => void
 }
 
 // Musical note frequencies (in Hz)
@@ -121,6 +127,38 @@ export function useAudio(): AudioFunctions {
     [getAudioContext, isValidAudioParam],
   )
 
+  /** Filtered white-noise burst: the body of crashes, snares and quakes. */
+  const playNoise = useCallback(
+    (duration: number, volume: number, filterFreq: number, delay = 0, filterType: BiquadFilterType = "lowpass"): void => {
+      const audioContext = getAudioContext()
+      if (!audioContext) return
+      const run = () => {
+        try {
+          const length = Math.max(1, Math.floor(audioContext.sampleRate * duration))
+          const buffer = audioContext.createBuffer(1, length, audioContext.sampleRate)
+          const data = buffer.getChannelData(0)
+          for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 2
+          const source = audioContext.createBufferSource()
+          source.buffer = buffer
+          const filter = audioContext.createBiquadFilter()
+          filter.type = filterType
+          filter.frequency.value = Math.max(20, Math.min(20000, filterFreq))
+          const gain = audioContext.createGain()
+          gain.gain.value = Math.max(0, Math.min(1, volume))
+          source.connect(filter)
+          filter.connect(gain)
+          gain.connect(audioContext.destination)
+          source.start()
+        } catch (error) {
+          console.warn("Error playing noise:", error)
+        }
+      }
+      if (delay > 0) setTimeout(run, delay)
+      else run()
+    },
+    [getAudioContext],
+  )
+
   const playChord = useCallback(
     (frequencies: number[], duration: number, volume = 0.1, delay = 0): void => {
       if (!Array.isArray(frequencies) || frequencies.length === 0) {
@@ -222,6 +260,46 @@ export function useAudio(): AudioFunctions {
 
       playPieceMove: () => {
         playTone(300, 0.03, "square", 0.05)
+      },
+
+      // ── Living-board SFX (see hooks/use-game-fx.ts) ────────────────────
+      /** Impact. intensity 0..1 scales weight and length. */
+      playCrash: (intensity: number) => {
+        const k = Math.max(0.1, Math.min(1, intensity))
+        playNoise(0.12 + k * 0.35, 0.15 + k * 0.35, 300 + k * 500)
+        playTone(90 - k * 40, 0.15 + k * 0.3, "sine", 0.25 + k * 0.3)
+      },
+
+      /** The Snare springs: a sneering descending buzz and a rumble from below. */
+      playSnare: () => {
+        playTone(220, 0.18, "sawtooth", 0.18)
+        playTone(165, 0.18, "sawtooth", 0.18, 120)
+        playTone(110, 0.35, "sawtooth", 0.2, 240)
+        playNoise(0.6, 0.35, 180, 200)
+      },
+
+      /** A gem winks: bright glassy arpeggio. */
+      playGem: () => {
+        ;[NOTES.E5, NOTES.B5, 1318.51, 2637].forEach((f, i) => playTone(f, 0.25, "sine", 0.22, i * 55))
+      },
+
+      /** Word Burst / Letter Strike: a pop and a rising sweep. */
+      playBurst: (intensity: number) => {
+        playNoise(0.18, 0.2 + intensity * 0.2, 2500, 0, "highpass")
+        ;[NOTES.C5, NOTES.G5, NOTES.C6].forEach((f, i) => playTone(f, 0.2, "triangle", 0.25, i * 60))
+      },
+
+      /** Redemption: the light. A slow major swell with a choir-like shimmer. */
+      playRedemption: () => {
+        playChord([NOTES.C5, NOTES.E5, NOTES.G5], 1.6, 0.12)
+        playChord([NOTES.F5, NOTES.A5, NOTES.C6], 1.6, 0.1, 500)
+        for (let i = 0; i < 10; i++) playTone(1800 + i * 140, 0.4, "sine", 0.08, 300 + i * 90)
+      },
+
+      /** Danger heartbeat: lub-dub. */
+      playHeartbeat: () => {
+        playTone(55, 0.14, "sine", 0.45)
+        playTone(50, 0.16, "sine", 0.35, 170)
       },
 
       playBackgroundMusic: () => {
@@ -383,6 +461,6 @@ export function useAudio(): AudioFunctions {
         }
       },
     }),
-    [playTone, playChord, isValidAudioParam],
+    [playTone, playChord, playNoise, isValidAudioParam],
   )
 }

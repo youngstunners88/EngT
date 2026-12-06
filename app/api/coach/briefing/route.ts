@@ -66,47 +66,139 @@ export async function POST(req: Request) {
   const summary = buildSummaryText(body)
   const focusList = body.strugglingWords.slice(0, 4)
 
-  // Try Layer 3 (AI). If the AI Gateway is unavailable (e.g. no billing on file),
-  // we still deliver a real, data-driven briefing using a deterministic fallback,
-  // so the layered learning experience never goes dark.
-  try {
-    const result = await generateText({
-      model: "openai/gpt-5-mini",
-      system:
-        "You are a vocabulary coach inside a Tetris game. The player has been spelling English words from falling letter blocks. " +
-        "You receive a summary of what THIS specific player has actually done so far. Your job is to talk to THEM, not generic learners. " +
-        "Reference real numbers from the summary. Keep tone warm, focused, and concise.",
-      prompt:
-        `Here is the data the system has observed about this learner:\n\n${summary}\n\n` +
-        (focusList.length > 0
-          ? `Generate memory hooks for these specific words they keep missing: ${focusList
-              .map((w) => `"${w.word}" (${w.definition})`)
-              .join(", ")}.\n\n`
-          : "") +
-        "Produce the briefing now.",
-      experimental_output: Output.object({ schema: BriefingSchema }),
-    })
+  const system =
+    "You are a vocabulary coach inside a Tetris game. The player has been spelling English words from falling letter blocks. " +
+    "You receive a summary of what THIS specific player has actually done so far. Your job is to talk to THEM, not generic learners. " +
+    "Reference real numbers from the summary. Keep tone warm, focused, and concise. " +
+    "Write plain sentences: no markdown, no bullet points, no emoji, no headings. " +
+    "`message` is 3-5 sentences of prose only. `todayFocus` is one full sentence. " +
+    "Memory hooks belong ONLY in `focusWords`, one entry per struggling word you are given."
+  const prompt =
+    `Here is the data the system has observed about this learner:\n\n${summary}\n\n` +
+    (focusList.length > 0
+      ? `Generate memory hooks for these specific words they keep missing: ${focusList
+          .map((w) => `"${w.word}" (${w.definition})`)
+          .join(", ")}.\n\n`
+      : "") +
+    "Produce the briefing now."
 
-    const output = result.experimental_output
+  // Provider chain: Groq (GROQ_API_KEY) → Vercel AI Gateway (AI_GATEWAY_API_KEY) → deterministic rules.
+  // Every provider is optional; the rules floor always works, so the coach never goes dark.
+  const providers: { name: string; enabled: boolean; run: () => Promise<z.infer<typeof BriefingSchema>> }[] = [
+    { name: "groq", enabled: !!process.env.GROQ_API_KEY, run: () => briefWithGroq(system, prompt) },
+    {
+      name: "gateway",
+      enabled: !!process.env.AI_GATEWAY_API_KEY,
+      run: async () => {
+        const result = await generateText({
+          model: "openai/gpt-5-mini",
+          system,
+          prompt,
+          experimental_output: Output.object({ schema: BriefingSchema }),
+          abortSignal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+        })
+        return result.experimental_output
+      },
+    },
+  ]
 
-    return Response.json({
-      generatedAt: Date.now(),
-      difficulty: body.difficulty,
-      source: "ai" as const,
-      message: output.message,
-      todayFocus: output.todayFocus,
-      focusWords: output.focusWords,
-    })
-  } catch (error) {
-    console.error("[v0] coach briefing AI call failed, falling back to deterministic briefing:", error)
-    const fallback = buildDeterministicBriefing(body)
-    return Response.json({
-      generatedAt: Date.now(),
-      difficulty: body.difficulty,
-      source: "fallback" as const,
-      ...fallback,
-    })
+  for (const provider of providers) {
+    if (!provider.enabled) continue
+    try {
+      const output = await provider.run()
+      return Response.json({
+        generatedAt: Date.now(),
+        difficulty: body.difficulty,
+        source: "ai" as const,
+        provider: provider.name,
+        message: output.message,
+        todayFocus: output.todayFocus,
+        focusWords: output.focusWords,
+      })
+    } catch (error) {
+      // Expected when a provider is down, slow or rate-limited — fall through to the next one.
+      console.warn(`[coach] ${provider.name} briefing unavailable:`, (error as Error)?.message ?? error)
+    }
   }
+
+  const fallback = buildDeterministicBriefing(body)
+  return Response.json({
+    generatedAt: Date.now(),
+    difficulty: body.difficulty,
+    source: "fallback" as const,
+    provider: "rules",
+    ...fallback,
+  })
+}
+
+const PROVIDER_TIMEOUT_MS = 8000
+const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+/**
+ * Override with GROQ_MODEL. Qwen3 is the model enabled on this project (the gpt-oss models are blocked at
+ * project level in the Groq console) and it supports strict JSON-schema output.
+ */
+const GROQ_DEFAULT_MODEL = "qwen/qwen3.8-27b"
+
+/** JSON Schema twin of BriefingSchema, in the strict form Groq's structured outputs require. */
+const BRIEFING_JSON_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["message", "todayFocus", "focusWords"],
+  properties: {
+    message: {
+      type: "string",
+      description:
+        "A short paragraph (3-5 sentences) addressed directly to this learner. Reference what THEY have actually done. Encouraging but specific. No platitudes.",
+    },
+    todayFocus: { type: "string", description: "One sentence describing what this learner should focus on this session." },
+    focusWords: {
+      type: "array",
+      description: "Memory hooks for the struggling words the learner sent in. Cover up to 4 words. Empty if none were sent.",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["word", "definition", "exampleSentence", "memoryHook"],
+        properties: {
+          word: { type: "string", description: "The exact word, lowercase." },
+          definition: { type: "string", description: "A short, clear definition (12 words or fewer)." },
+          exampleSentence: { type: "string", description: "A natural example sentence using the word, calibrated to the difficulty." },
+          memoryHook: { type: "string", description: "One short, vivid memory aid (8-15 words). Avoid clichés." },
+        },
+      },
+    },
+  },
+} as const
+
+async function briefWithGroq(system: string, prompt: string) {
+  const model = process.env.GROQ_MODEL || GROQ_DEFAULT_MODEL
+  const res = await fetch(GROQ_URL, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model,
+      // Qwen3 is a reasoning model: keep its thinking out of the JSON content.
+      ...(model.startsWith("qwen/") ? { reasoning_format: "hidden" } : {}),
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: prompt },
+      ],
+      response_format: {
+        type: "json_schema",
+        json_schema: { name: "coach_briefing", strict: true, schema: BRIEFING_JSON_SCHEMA },
+      },
+      temperature: 0.7,
+      max_completion_tokens: 1500,
+    }),
+    signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+  })
+  if (!res.ok) throw new Error(`Groq HTTP ${res.status} for ${model}`)
+  const data = (await res.json()) as { choices?: { message?: { content?: string } }[] }
+  const content = data.choices?.[0]?.message?.content
+  if (!content) throw new Error("Groq returned no content")
+  return BriefingSchema.parse(JSON.parse(content))
 }
 
 /**

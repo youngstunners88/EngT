@@ -1,115 +1,144 @@
 "use client"
 
-import { useEffect, useState } from "react"
+/**
+ * The board, for both shells. It fills whatever box its parent gives it while keeping a 1:2 shape
+ * (CSS container queries), so it always fits the window: no scrolling on desktop or phone.
+ * Draws: locked cells (gem / snare / junk), the falling piece, its ghost, burst ghosts, drop trails,
+ * score pop-ups, the countdown, pause and game-over overlays. No rules here.
+ */
+import type React from "react"
 import type { GameState } from "@/types/game"
-import { Sparkles } from "lucide-react"
+import type { FxState } from "@/hooks/use-game-fx"
+import { landingRow } from "@/lib/engine/hazards"
+import { BoardFxOverlay, ShakeFrame, ghostClass, kindClass } from "./board-fx"
+import { RotateCcw } from "lucide-react"
 
 interface GameBoardProps {
   gameState: GameState
   isPaused: boolean
+  fx?: FxState
+  countdown?: string | null
+  onRestart?: () => void
+  /** Swipe / tap gestures (mobile). */
+  touch?: {
+    onTouchStart: (e: React.TouchEvent) => void
+    onTouchMove: (e: React.TouchEvent) => void
+    onTouchEnd: (e: React.TouchEvent) => void
+  }
 }
 
-export function GameBoard({ gameState, isPaused }: GameBoardProps) {
-  const [animationFrame, setAnimationFrame] = useState(0)
+export function GameBoard({ gameState, isPaused, fx, countdown, onRestart, touch }: GameBoardProps) {
+  const piece = gameState.currentPiece
+  const pieceCells = new Map<string, { letter: string; kind?: string }>()
+  const ghostCells = new Set<string>()
+  if (piece && !isPaused) {
+    piece.blocks.forEach((b) => pieceCells.set(`${b.row + piece.row}:${b.col + piece.col}`, { letter: b.letter, kind: b.kind }))
+    const land = landingRow(piece, gameState.board)
+    if (land > piece.row) piece.blocks.forEach((b) => ghostCells.add(`${b.row + land}:${b.col + piece.col}`))
+  }
 
-  useEffect(() => {
-    if (gameState.showWordAnimation) {
-      const interval = setInterval(() => {
-        setAnimationFrame((prev) => (prev + 1) % 10)
-      }, 80)
-      return () => clearInterval(interval)
-    } else {
-      setAnimationFrame(0)
-    }
-  }, [gameState.showWordAnimation])
-
-  const renderCell = (row: number, col: number) => {
-    const cell = gameState.board[row]?.[col]
-    const isCurrentPiece =
-      gameState.currentPiece &&
-      gameState.currentPiece.blocks.some(
-        (block) => block.row + gameState.currentPiece!.row === row && block.col + gameState.currentPiece!.col === col,
-      )
-
-    let cellContent = ""
-    let cellClass = "w-8 h-8 flex items-center justify-center text-sm font-bold transition-all duration-150 letter-block "
-
-    if (isCurrentPiece && !isPaused) {
-      const block = gameState.currentPiece!.blocks.find(
-        (block) => block.row + gameState.currentPiece!.row === row && block.col + gameState.currentPiece!.col === col,
-      )
-      cellContent = block?.letter || ""
-      cellClass += "bg-gradient-to-br from-blue-400 to-blue-600 text-white rounded-md shadow-lg border border-blue-300/50"
-    } else if (cell) {
-      cellContent = cell.letter
-
-      if (cell.isPartOfWord) {
-        if (gameState.showWordAnimation && gameState.completedWords.length > 0) {
-          const latestWord = gameState.completedWords[gameState.completedWords.length - 1]
-          const isPartOfLatestWord = latestWord.positions.some((pos) => pos.row === row && pos.col === col)
-
-          if (isPartOfLatestWord) {
-            const glowClass = animationFrame % 2 === 0 ? "shadow-[0_0_20px_rgba(255,215,0,0.8)]" : "shadow-[0_0_30px_rgba(255,215,0,1)]"
-            cellClass += `bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 text-amber-900 rounded-md ${glowClass} border-2 border-amber-300 animate-word-celebration`
-          } else {
-            cellClass += `${cell.color} text-white rounded-md border-2 border-emerald-400/70 shadow-md letter-block-highlight`
-          }
-        } else {
-          cellClass += `${cell.color} text-white rounded-md border-2 border-emerald-400/50 shadow-md`
-        }
+  const cells: React.ReactNode[] = []
+  for (let row = 0; row < 20; row++) {
+    for (let col = 0; col < 10; col++) {
+      const key = `${row}:${col}`
+      const cell = gameState.board[row][col]
+      const active = pieceCells.get(key)
+      let cls = "board-cell"
+      let content = ""
+      if (active) {
+        cls += " cell-active" + kindClass(active.kind as never)
+        content = active.letter
+      } else if (cell) {
+        cls += ` cell-locked ${cell.color}` + kindClass(cell.kind)
+        content = cell.letter
       } else {
-        cellClass += `${cell.color} text-white rounded-md border border-white/20 shadow-sm`
+        const ghost = fx?.ghosts.get(key)
+        if (ghost) {
+          cls += " z-10" + ghostClass(ghost.tone)
+          content = ghost.letter
+        } else if (ghostCells.has(key)) {
+          cls += " cell-ghost"
+        } else cls += " cell-empty"
       }
-    } else {
-      cellClass += "bg-slate-900/60 border border-slate-700/30 rounded-sm"
+      cells.push(
+        <div key={key} className={cls}>
+          {content}
+        </div>,
+      )
     }
-
-    return (
-      <div key={`${row}-${col}`} className={cellClass}>
-        {cellContent}
-      </div>
-    )
   }
 
   return (
-    <div className="relative">
-      {/* Board Container with elegant border */}
-      <div className="bg-gradient-to-b from-slate-800/80 to-slate-900/90 p-4 rounded-2xl border border-white/10 shadow-2xl backdrop-blur-sm">
-        {/* Inner board */}
-        <div className="grid grid-cols-10 gap-0.5 bg-slate-950/50 p-2 rounded-xl border border-white/5">
-          {Array.from({ length: 20 }, (_, row) => 
-            Array.from({ length: 10 }, (_, col) => renderCell(row, col))
-          )}
-        </div>
-      </div>
-
-      {/* Pause Overlay */}
-      {isPaused && (
-        <div className="absolute inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center rounded-2xl">
-          <div className="text-center">
-            <div className="text-3xl font-bold text-white mb-2">PAUSED</div>
-            <div className="text-sm text-white/60">Press P to resume</div>
+    <div className="board-fit">
+      <div className="board-shape relative">
+        <ShakeFrame fx={fx} danger={gameState.danger && !gameState.gameOver} className="board-frame">
+          <div className="board-grid touch-none select-none" {...touch}>
+            {cells}
+            {/* Hard-drop streaks */}
+            {fx?.trail &&
+              fx.trail.cells.map((c, i) => (
+                <div
+                  key={`${fx.trail!.key}-${i}`}
+                  className="fx-trail"
+                  style={{
+                    left: `${c.col * 10}%`,
+                    top: `${Math.max(0, c.row - fx.trail!.rows) * 5}%`,
+                    height: `${Math.min(fx.trail!.rows, c.row) * 5}%`,
+                  }}
+                />
+              ))}
           </div>
-        </div>
-      )}
+        </ShakeFrame>
 
-      {/* Word Found Animation */}
-      {gameState.showWordAnimation && (
-        <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-          <div className="relative">
-            <div className="bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-amber-900 text-3xl font-bold px-8 py-4 rounded-2xl shadow-2xl animate-bounce flex items-center gap-3">
-              <Sparkles className="w-8 h-8" />
-              <span>Word Found!</span>
-              <Sparkles className="w-8 h-8" />
+        <BoardFxOverlay fx={fx} />
+
+        {/* Score pop-ups */}
+        <div className="absolute inset-x-0 top-[42%] flex flex-col items-center pointer-events-none">
+          {fx?.popups.map((p) => (
+            <div key={p.key} className={`fx-popup fx-popup-${p.tone}`}>
+              {p.text}
             </div>
-            {/* Celebratory particles */}
-            <div className="absolute -top-4 -left-4 w-3 h-3 bg-amber-400 rounded-full animate-ping" />
-            <div className="absolute -top-2 -right-6 w-2 h-2 bg-yellow-300 rounded-full animate-ping" style={{ animationDelay: "0.2s" }} />
-            <div className="absolute -bottom-3 -left-2 w-2 h-2 bg-orange-400 rounded-full animate-ping" style={{ animationDelay: "0.4s" }} />
-            <div className="absolute -bottom-4 -right-4 w-3 h-3 bg-amber-300 rounded-full animate-ping" style={{ animationDelay: "0.3s" }} />
-          </div>
+          ))}
         </div>
-      )}
+
+        {countdown && (
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <div key={countdown} className="fx-countdown">
+              {countdown}
+            </div>
+          </div>
+        )}
+
+        {isPaused && !gameState.gameOver && (
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center rounded-2xl">
+            <div className="text-center">
+              <div className="text-[clamp(1.5rem,6cqw,2.5rem)] font-black text-white tracking-widest">PAUSED</div>
+              <div className="text-sm text-white/60">Esc or ⏸ to resume</div>
+            </div>
+          </div>
+        )}
+
+        {gameState.gameOver && (
+          <div className="absolute inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center rounded-2xl">
+            <div className="text-center px-4 fx-gameover">
+              <div className="text-rose-400 font-black tracking-widest text-[clamp(1.6rem,9cqw,3rem)] leading-none">BURIED</div>
+              <div className="mt-3 text-white/80 text-sm">
+                <span className="text-amber-300 font-bold text-lg">{gameState.score.toLocaleString()}</span> points ·{" "}
+                <span className="text-cyan-300 font-bold">{gameState.wordsCompleted}</span> words
+              </div>
+              {onRestart && (
+                <button
+                  onClick={onRestart}
+                  className="mt-5 inline-flex items-center gap-2 bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black uppercase tracking-wider px-6 py-3 rounded-xl shadow-[0_0_30px_rgba(251,191,36,0.5)] hover:scale-105 active:scale-95 transition-transform"
+                >
+                  <RotateCcw className="w-5 h-5" /> Play again
+                </button>
+              )}
+              <div className="mt-2 text-[11px] text-white/40">or press Enter</div>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   )
 }

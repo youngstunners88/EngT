@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createLearnerStore, type LearnerStore } from "@/lib/learner-store"
 import { applyCompletion, applyExposure, applyMiss, ensureWordStat, summarize } from "@/lib/mastery"
 import type { WordData } from "@/types/game"
-import type { CoachBriefing, Difficulty, LearnerEvent, LearnerProfile, LearnerSummary } from "@/types/learner"
+import type { CoachBriefing, Difficulty, LearnerProfile, LearnerSummary } from "@/types/learner"
 
 /**
  * The React surface for the learner data layer.
@@ -39,116 +39,106 @@ export function useLearner() {
     return summarize(profile)
   }, [profile])
 
-  const recordWordShown = useCallback(
-    async (word: WordData, difficulty: Difficulty) => {
-      const store = storeRef.current!
-      const current = profile ?? (await store.load())
-      const now = Date.now()
-      const stat = ensureWordStat(current, word, difficulty, now)
-      const updated = applyExposure(stat, now)
-      const next = await store.upsertWordStat(updated)
-      const final = await store.appendEvent({
-        type: "word_shown",
-        at: now,
-        wordId: word.id,
-        word: word.word,
+  /**
+   * All writes go through one serial queue and always start from a fresh
+   * store.load(). Without this, two records fired in the same render (e.g.
+   * "word completed" + "next word shown") race and the later save overwrites
+   * the earlier one's counts.
+   */
+  const queueRef = useRef<Promise<unknown>>(Promise.resolve())
+  const enqueue = useCallback((op: (store: LearnerStore) => Promise<LearnerProfile>) => {
+    const run = queueRef.current
+      .catch(() => undefined)
+      .then(() => op(storeRef.current!))
+      .then((final) => {
+        setProfile({ ...final })
+        return final
       })
-      // appendEvent loaded fresh state; merge by re-reading:
-      void next
-      setProfile(final)
-    },
-    [profile],
+      .catch((error) => {
+        console.error("[learner] write failed:", error)
+      })
+    queueRef.current = run
+    return run
+  }, [])
+
+  const recordWordShown = useCallback(
+    (word: WordData, difficulty: Difficulty) =>
+      enqueue(async (store) => {
+        const now = Date.now()
+        const stat = ensureWordStat(await store.load(), word, difficulty, now)
+        await store.upsertWordStat(applyExposure(stat, now))
+        return store.appendEvent({ type: "word_shown", at: now, wordId: word.id, word: word.word })
+      }),
+    [enqueue],
   )
 
   const recordWordCompleted = useCallback(
-    async (word: WordData, difficulty: Difficulty, timeToCompleteMs: number) => {
-      const store = storeRef.current!
-      const current = profile ?? (await store.load())
-      const now = Date.now()
-      const stat = ensureWordStat(current, word, difficulty, now)
-      const updated = applyCompletion(stat, timeToCompleteMs, now)
-      await store.upsertWordStat(updated)
-      const final = await store.appendEvent({
-        type: "word_completed",
-        at: now,
-        wordId: word.id,
-        word: word.word,
-        timeToCompleteMs,
-      })
-      final.totalWordsCompleted += 1
-      await store.save(final)
-      setProfile({ ...final })
-    },
-    [profile],
+    (word: WordData, difficulty: Difficulty, timeToCompleteMs: number) =>
+      enqueue(async (store) => {
+        const now = Date.now()
+        const stat = ensureWordStat(await store.load(), word, difficulty, now)
+        await store.upsertWordStat(applyCompletion(stat, timeToCompleteMs, now))
+        const final = await store.appendEvent({
+          type: "word_completed",
+          at: now,
+          wordId: word.id,
+          word: word.word,
+          timeToCompleteMs,
+        })
+        final.totalWordsCompleted += 1
+        await store.save(final)
+        return final
+      }),
+    [enqueue],
   )
 
   const recordWordMissed = useCallback(
-    async (
-      word: WordData,
-      difficulty: Difficulty,
-      reason: "timeout" | "game_over" | "skipped",
-    ) => {
-      const store = storeRef.current!
-      const current = profile ?? (await store.load())
-      const now = Date.now()
-      const stat = ensureWordStat(current, word, difficulty, now)
-      const updated = applyMiss(stat, now)
-      await store.upsertWordStat(updated)
-      const final = await store.appendEvent({
-        type: "word_missed",
-        at: now,
-        wordId: word.id,
-        word: word.word,
-        reason,
-      })
-      setProfile(final)
-    },
-    [profile],
+    (word: WordData, difficulty: Difficulty, reason: "timeout" | "game_over" | "skipped") =>
+      enqueue(async (store) => {
+        const now = Date.now()
+        const stat = ensureWordStat(await store.load(), word, difficulty, now)
+        await store.upsertWordStat(applyMiss(stat, now))
+        return store.appendEvent({ type: "word_missed", at: now, wordId: word.id, word: word.word, reason })
+      }),
+    [enqueue],
   )
 
   const recordSessionStarted = useCallback(
-    async (difficulty: Difficulty) => {
-      const store = storeRef.current!
-      const now = Date.now()
-      const final = await store.appendEvent({ type: "session_started", at: now, difficulty })
-      final.totalSessions += 1
-      await store.save(final)
-      setProfile({ ...final })
-    },
-    [],
+    (difficulty: Difficulty) =>
+      enqueue(async (store) => {
+        const final = await store.appendEvent({ type: "session_started", at: Date.now(), difficulty })
+        final.totalSessions += 1
+        await store.save(final)
+        return final
+      }),
+    [enqueue],
   )
 
   const recordSessionEnded = useCallback(
-    async (difficulty: Difficulty, wordsCompleted: number, durationMs: number, bestStreakInSession: number) => {
-      const store = storeRef.current!
-      const now = Date.now()
-      const final = await store.appendEvent({
-        type: "session_ended",
-        at: now,
-        difficulty,
-        wordsCompleted,
-        durationMs,
-      })
-      if (bestStreakInSession > final.bestStreak) {
-        final.bestStreak = bestStreakInSession
-        await store.save(final)
-      }
-      setProfile({ ...final })
-    },
-    [],
+    (difficulty: Difficulty, wordsCompleted: number, durationMs: number, bestStreakInSession: number) =>
+      enqueue(async (store) => {
+        const final = await store.appendEvent({
+          type: "session_ended",
+          at: Date.now(),
+          difficulty,
+          wordsCompleted,
+          durationMs,
+        })
+        if (bestStreakInSession > final.bestStreak) {
+          final.bestStreak = bestStreakInSession
+          await store.save(final)
+        }
+        return final
+      }),
+    [enqueue],
   )
 
-  const setBriefing = useCallback(async (briefing: CoachBriefing | null) => {
-    const store = storeRef.current!
-    const final = await store.setBriefing(briefing)
-    setProfile(final)
-  }, [])
+  const setBriefing = useCallback(
+    (briefing: CoachBriefing | null) => enqueue((store) => store.setBriefing(briefing)),
+    [enqueue],
+  )
 
-  const resetProfile = useCallback(async () => {
-    const store = storeRef.current!
-    const fresh = await store.reset()
-    setProfile(fresh)
-  }, [])
+  const resetProfile = useCallback(() => enqueue((store) => store.reset()), [enqueue])
 
   return {
     profile,
