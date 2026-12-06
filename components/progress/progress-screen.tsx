@@ -104,7 +104,7 @@ export function ProgressScreen({ learner }: { learner: UseLearnerReturn }) {
             <GrowthChart timeline={view.timeline} />
           </Card>
           <Card className={`${show("why")} md:col-span-2`} title="Why the game plays the way it does" sub="The game learns from you. Here is what it decided, and why.">
-            <ul className="space-y-2 text-sm text-white/85 overflow-y-auto pr-1">
+            <ul className="self-start w-full space-y-2 text-sm text-white/85 overflow-y-auto pr-1">
               {view.reasons.map((r) => (
                 <li key={r} className="flex gap-2">
                   <Sparkles className="w-4 h-4 mt-0.5 shrink-0 text-amber-300" aria-hidden />

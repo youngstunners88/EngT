@@ -59,7 +59,7 @@ export function Constellation({ stars, compact = false }: { stars: Star[]; compa
         </radialGradient>
       </defs>
       {(Object.keys(CENTRES) as Family[]).map((fam) => (
-        <text key={fam} x={CENTRES[fam][0] * W} y={CENTRES[fam][1] * H - (compact ? 40 : 52)} textAnchor="middle" className="fill-white/45" style={{ font: "600 9px system-ui", letterSpacing: "0.08em" }}>
+        <text key={fam} x={CENTRES[fam][0] * W} y={CENTRES[fam][1] * H - (compact ? 40 : 52)} textAnchor="middle" className="fill-white/45" style={{ font: "700 9.5px system-ui", letterSpacing: "0.08em" }}>
           {FAMILIES[fam].label.toUpperCase()}
         </text>
       ))}
@@ -72,7 +72,7 @@ export function Constellation({ stars, compact = false }: { stars: Star[]; compa
           {s.owned && <circle cx={s.x} cy={s.y} r={s.r * 3} fill="url(#star-glow)" />}
           <circle cx={s.x} cy={s.y} r={s.r} fill={s.owned ? "#fde68a" : "#a5b4fc"} fillOpacity={s.owned ? 1 : 0.55} />
           {(s.owned || !compact) && (
-            <text x={s.x + s.r + 2} y={s.y + 3} className={s.owned ? "fill-amber-100" : "fill-indigo-200/60"} style={{ font: `${s.owned ? 600 : 400} 8px system-ui` }}>
+            <text x={s.x + s.r + 2} y={s.y + 3} className={s.owned ? "fill-amber-100" : "fill-indigo-100/80"} style={{ font: `${s.owned ? 700 : 500} ${s.owned ? 10 : 9}px system-ui` }}>
               {s.word}
             </text>
           )}

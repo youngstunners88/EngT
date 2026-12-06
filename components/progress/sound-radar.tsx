@@ -51,10 +51,10 @@ export function SoundRadar({ points }: { points: RadarPoint[] }) {
             <circle cx={x} cy={y} r="4" fill="#3987e5" stroke="#0f172a" strokeWidth="2">
               <title>{`${p.label}: said right ${Math.round(p.accuracy * 100)}% of ${p.attempts} tries`}</title>
             </circle>
-            <text x={lx} y={ly - 2} textAnchor="middle" className={weak ? "fill-amber-200" : "fill-white/80"} style={{ font: `${weak ? 600 : 500} 10px system-ui` }}>
+            <text x={lx} y={ly - 2} textAnchor="middle" className={weak ? "fill-amber-200" : "fill-white/80"} style={{ font: `${weak ? 700 : 600} 11px system-ui` }}>
               {p.label}
             </text>
-            <text x={lx} y={ly + 10} textAnchor="middle" className="fill-white/50" style={{ font: "9px system-ui" }}>
+            <text x={lx} y={ly + 10} textAnchor="middle" className="fill-white/65" style={{ font: "10px system-ui" }}>
               {Math.round(p.accuracy * 100)}%
             </text>
           </g>

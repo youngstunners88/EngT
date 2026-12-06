@@ -37,6 +37,9 @@ describe("learner profile migration", () => {
     expect(p.model!.words["1"].r).toBeLessThan(p.model!.words["2"].r)
     // v2 spoken events without `heard` are harmless.
     expect(p.model!.confusions).toEqual({})
+    // Real v3 outcomes already in the profile keep the recent-success window (the director can tune at once).
+    const v3 = migrateProfile(JSON.parse(JSON.stringify({ ...v2, recentEvents: Array.from({ length: 5 }, (_, i) => ({ type: "resolved", at: i, wordId: "1", word: "w1", how: "voice", firstTry: true, latencyMs: 1, fuseLeft: 1, fuseTotal: 1, danger: false, fever: false, boss: false })) })))
+    expect(v3.model!.firstTry).toEqual([1, 1, 1, 1, 1])
     // Running migration twice is a no-op.
     expect(migrateProfile(JSON.parse(JSON.stringify(p))).model).toEqual(p.model)
   })

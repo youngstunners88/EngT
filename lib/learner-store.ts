@@ -8,7 +8,7 @@
 
 import type { BriefingRecord, CoachBriefing, LearnerEvent, LearnerProfile, WordStat } from "@/types/learner"
 import { type DailyAggregate, type EventLog, createEventLog } from "./event-log"
-import { type LearnerModel, buildModel, emptyModel, updateModel } from "./learner-model"
+import { type LearnerModel, emptyModel, updateModel } from "./learner-model"
 import { MODEL_CONTEXT } from "./word-catalog"
 
 const STORAGE_KEY = "english-tetris.learner.v1"
@@ -20,7 +20,8 @@ export const PROFILE_VERSION = 3
  * player's ability and word difficulties start from what they already did, not from zero.
  */
 export function seedModelFromStats(p: LearnerProfile): LearnerModel {
-  let m = buildModel(p.recentEvents, MODEL_CONTEXT)
+  // 1. Per-word stats become Elo evidence. Synthetic, so the recent-success windows are cleared afterwards.
+  let m = emptyModel()
   for (const stat of Object.values(p.wordStats)) {
     const n = Math.min(stat.completes + stat.misses, 12)
     if (n === 0) continue
@@ -37,8 +38,9 @@ export function seedModelFromStats(p: LearnerProfile): LearnerModel {
       )
     }
   }
-  // Seeding is evidence about words and ability only; recent-success windows start clean.
-  return { ...m, firstTry: [], latencies: [], surgesInRow: 0 }
+  m = { ...m, firstTry: [], latencies: [], surgesInRow: 0, eventsSeen: 0 }
+  // 2. Real recorded events on top (speech habits, typing errors, and any v3 outcomes keep their windows).
+  return p.recentEvents.reduce((acc, e) => updateModel(acc, e, MODEL_CONTEXT), m)
 }
 
 /**
@@ -187,10 +189,7 @@ class LocalLearnerStore implements LearnerStore {
     if (data?.kind !== "engt-learner-export" || !data.profile) throw new Error("Not an EngT export file")
     const profile = migrateProfile({ ...data.profile, model: undefined })
     const events = Array.isArray(data.events) ? data.events.filter((e) => e && typeof e.type === "string" && typeof e.at === "number") : []
-    if (events.length > profile.recentEvents.length) {
-      const seeded = seedModelFromStats({ ...profile, recentEvents: [] })
-      profile.model = events.reduce((m, e) => updateModel(m, e, MODEL_CONTEXT), seeded)
-    }
+    if (events.length > profile.recentEvents.length) profile.model = seedModelFromStats({ ...profile, recentEvents: events })
     await this.log.replace(events)
     await this.save(profile)
     return profile

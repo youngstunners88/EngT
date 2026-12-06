@@ -163,18 +163,19 @@ everyone for now (not a "pro" gate).
 - **Creative hub** — Blender medals (headless Cycles, 2,576 tris), ffmpeg-synthesised SFX (mastery chime, drill ding, page turn;
   22 KB), mastery celebration in the Pixi layer (particles form the owned word; technique from the hub's gold-particles), ComfyUI
   word cards (data-ordered: hardest words first).
+- **Playtest fixes** — migration kept real outcome windows (it had wiped them), *strength* lost its optional k (a false "dropping k" habit), larger constellation/radar labels after the design critique, no page scroll on all five phone tabs.
 
 **Proof — simulated learners** (`npm run sim`, 8 sessions × 5 personas, real engine; director vs old picker):
 
 | Persona | First try on / off | Timeouts on / off | Rage quits on / off | Mean frustration on / off |
 |---|---|---|---|---|
-| TH→S speaker | 76 % / 78 % (17 drills, detected at encounter 19) | 17 / 15 | 0 / 0 | 19 % / 4 % |
+| TH→S speaker | 79 % / 78 % (14 drills, detected at encounter 19) | 17 / 15 | 0 / 0 | 16 % / 4 % |
 | slow typer, fast speaker | 80 % / 66 % | 10 / 23 | 0 / 0 | 9 % / 28 % |
 | gives up after 2 surges | 59 % / 54 % | 28 / 19 | 5 / 7 | 45 % / 78 % |
 | advanced, bored at easy | 90 % / 98 % | 16 / 1 | 0 / 0 | 24 % / 0 % |
 | average learner | 75 % / 62 % | 24 / 34 | 0 / 0 | 23 % / 39 % |
 
-Recalibration recovers the hidden word difficulties: Spearman ρ 0.91, MAE 65 Elo. Honest reading: the director helps the three
+Recalibration recovers the hidden word difficulties: Spearman ρ 0.86, MAE 69 Elo (32 words). Honest reading: the director helps the three
 struggling personas a lot; it makes the game harder (more timeouts, some frustration) for the advanced player and drills the
 TH→S speaker on purpose — **owner to decide** whether the "harder" ladder should be gentler (e.g. stop at fuse −1).
 
