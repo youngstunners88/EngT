@@ -24,6 +24,8 @@ export interface UseGameStateOptions {
   isPaused?: boolean
   /** Chooses the next target word (SM-2, injected by the learning bridge). Undefined → random. */
   pickWord?: (exclude: WordData[]) => WordData | undefined
+  /** Director knobs (injected by the bridge): fuse offset, snare multiplier, gravity scale (> 1 = faster). */
+  tune?: () => { fuseDelta: number; snareMult: number; gravityScale: number }
 }
 
 /** Gravity interval for a level, before time scaling. */
@@ -38,7 +40,14 @@ export function useGameState(difficulty: R.Difficulty, options: UseGameStateOpti
   const pickWordRef = useRef(options.pickWord)
   pickWordRef.current = options.pickWord
 
-  const depsRef = useRef<R.Deps>({ difficulty, pickWord: (ex) => pickWordRef.current?.(ex) ?? randomWord(difficulty, ex) })
+  const tuneRef = useRef(options.tune)
+  tuneRef.current = options.tune
+
+  const depsRef = useRef<R.Deps>({
+    difficulty,
+    pickWord: (ex) => pickWordRef.current?.(ex) ?? randomWord(difficulty, ex),
+    tune: () => tuneRef.current?.() ?? { fuseDelta: 0, snareMult: 1 },
+  })
   depsRef.current.difficulty = difficulty
 
   const [gameState, setGameState] = useState<GameState>(() => R.initialState(depsRef.current))
@@ -177,6 +186,7 @@ export function useGameState(difficulty: R.Difficulty, options: UseGameStateOpti
       let scale = 1
       if (summonRef.current > 0) scale *= 0.5
       if (s.fever) scale *= FEVER_TIME_SCALE
+      scale *= tuneRef.current?.().gravityScale ?? 1
       const interval = baseDropMs(depsRef.current.difficulty, s.level) / scale
       if (now - lastDropRef.current < interval) return
       lastDropRef.current = now

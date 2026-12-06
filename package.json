@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "voice": "node scripts/render-voice.mjs",
     "test": "vitest run",
-    "voice:el": "node scripts/render-voice-el.mjs"
+    "voice:el": "node scripts/render-voice-el.mjs",
+    "sim": "vitest run --config vitest.sim.config.ts"
   },
   "dependencies": {
     "@ai-sdk/react": "^3.0.170",

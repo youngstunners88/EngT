@@ -27,3 +27,5 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+# Layer 3: local telemetry (never committed)
+.telemetry/

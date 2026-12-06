@@ -4,7 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createLearnerStore, type LearnerStore } from "@/lib/learner-store"
 import { applyCompletion, applyExposure, applyMiss, ensureWordStat, summarize } from "@/lib/mastery"
 import type { WordData } from "@/types/game"
-import type { CoachBriefing, Difficulty, LearnerProfile, LearnerSummary } from "@/types/learner"
+import { measureHookOutcomes } from "@/lib/coach-outcomes"
+import type { LearnerExport } from "@/lib/learner-store"
+import type { CoachBriefing, Difficulty, LearnerEvent, LearnerProfile, LearnerSummary } from "@/types/learner"
 
 /**
  * The React surface for the learner data layer.
@@ -105,10 +107,56 @@ export function useLearner() {
 
   /** A "Say it!" attempt (any verdict). Mastery changes come from recordWordCompleted / Missed. */
   const recordSpoken = useCallback(
-    (word: WordData, verdict: "correct" | "close" | "spelled" | "wrong", attempts: number, engine: string) =>
-      enqueue((store) => store.appendEvent({ type: "spoken", at: Date.now(), wordId: word.id, word: word.word, verdict, attempts, engine })),
+    (
+      word: WordData,
+      verdict: "correct" | "close" | "spelled" | "wrong",
+      attempts: number,
+      engine: string,
+      extra: { heard?: string; latencyMs?: number; loud?: boolean; hintsBefore?: number } = {},
+    ) =>
+      enqueue((store) =>
+        store.appendEvent({
+          type: "spoken", at: Date.now(), wordId: word.id, word: word.word, verdict, attempts, engine,
+          // Transcript text only (never audio), trimmed and capped: it is the target attempt, nothing else.
+          heard: extra.heard ? extra.heard.slice(0, 60) : undefined,
+          latencyMs: extra.latencyMs, loud: extra.loud, attemptIndex: attempts, hintsBefore: extra.hintsBefore,
+        }),
+      ),
     [enqueue],
   )
+
+  /** Any v3 event that needs no stat change (resolved, typed_error, drill). */
+  const recordEvent = useCallback((event: LearnerEvent) => enqueue((store) => store.appendEvent(event)), [enqueue])
+
+  /** End of a run: the summary, then measure any coach briefing whose focus words have been played since (E5). */
+  const recordSessionSummary = useCallback(
+    (event: Extract<LearnerEvent, { type: "session_summary" }>) =>
+      enqueue(async (store) => {
+        let p = await store.appendEvent(event)
+        const events = await store.allEvents()
+        for (const rec of p.briefings ?? []) {
+          if (rec.measured) continue
+          const r = measureHookOutcomes(rec, events, Date.now())
+          for (const o of r.outcomes) p = await store.appendEvent(o)
+          if (r.done) p = await store.markBriefingMeasured(rec.at)
+        }
+        return p
+      }),
+    [enqueue],
+  )
+
+  const recordBriefing = useCallback(
+    (briefing: CoachBriefing) =>
+      enqueue((store) =>
+        store.recordBriefing({ at: briefing.generatedAt, promptVersion: briefing.promptVersion ?? "v1", focusWords: briefing.focusWords.map((f) => f.word.toLowerCase()) }),
+      ),
+    [enqueue],
+  )
+
+  const exportData = useCallback(() => storeRef.current!.exportData(), [])
+  const allEvents = useCallback(() => storeRef.current!.allEvents(), [])
+  const daily = useCallback(() => storeRef.current!.daily(), [])
+  const importData = useCallback((data: LearnerExport) => enqueue((store) => store.importData(data)), [enqueue])
 
   const setFlag = useCallback(
     (flag: "tutorialDone" | "micExplained", value = true) => enqueue((store) => store.setFlag(flag, value)),
@@ -116,9 +164,9 @@ export function useLearner() {
   )
 
   const recordSessionStarted = useCallback(
-    (difficulty: Difficulty) =>
+    (difficulty: Difficulty, promptVersion?: string) =>
       enqueue(async (store) => {
-        const final = await store.appendEvent({ type: "session_started", at: Date.now(), difficulty })
+        const final = await store.appendEvent({ type: "session_started", at: Date.now(), difficulty, promptVersion })
         final.totalSessions += 1
         await store.save(final)
         return final
@@ -160,6 +208,13 @@ export function useLearner() {
     recordWordCompleted,
     recordWordMissed,
     recordSpoken,
+    recordEvent,
+    recordSessionSummary,
+    recordBriefing,
+    exportData,
+    importData,
+    allEvents,
+    daily,
     setFlag,
     recordSessionStarted,
     recordSessionEnded,

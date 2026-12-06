@@ -11,7 +11,7 @@
  * Reads game state; never changes it (the session calls the engine).
  */
 import { useCallback, useEffect, useRef, useState } from "react"
-import type { GameState } from "@/types/game"
+import type { GameState, WordData } from "@/types/game"
 import type { AudioFunctions } from "@/hooks/use-audio"
 import { type AnnouncerApi, pickLine } from "@/hooks/use-announcer"
 import type { SpeechOutcome } from "@/hooks/use-speech-check"
@@ -40,9 +40,15 @@ interface Options {
   audioEnabled: boolean
   /** Holds the spell-out back (countdown, tutorial). */
   hold: boolean
+  /** Director's hint generosity: "more" = slow replay after any heard miss, not only a near miss. */
+  hints?: "more" | "normal" | "less"
+  /** Set when this encounter is a minimal-pair drill: the word the confusion turns the target into. */
+  drillFoil?: WordData
+  /** Lumen replayed the word (counts as a hint for the learner model). */
+  onReplay?: () => void
 }
 
-export function useEncounter(gameState: GameState, { announcer, audio, audioEnabled, hold }: Options) {
+export function useEncounter(gameState: GameState, { announcer, audio, audioEnabled, hold, hints = "normal", drillFoil, onReplay }: Options) {
   const [enc, setEnc] = useState<EncounterState>({ key: 0, phase: "summon", revealed: 0, attempts: 0, coach: null, gapMs: LETTER_GAP_MS })
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([])
   const clear = () => {
@@ -52,8 +58,8 @@ export function useEncounter(gameState: GameState, { announcer, audio, audioEnab
   const later = (fn: () => void, ms: number) => timersRef.current.push(setTimeout(fn, ms))
   useEffect(() => clear, [])
 
-  const apiRef = useRef({ announcer, audio, audioEnabled })
-  apiRef.current = { announcer, audio, audioEnabled }
+  const apiRef = useRef({ announcer, audio, audioEnabled, hints, drillFoil, onReplay })
+  apiRef.current = { announcer, audio, audioEnabled, hints, drillFoil, onReplay }
 
   const word = gameState.targetWord
   const seq = gameState.wordSeq
@@ -84,7 +90,9 @@ export function useEncounter(gameState: GameState, { announcer, audio, audioEnab
     }, slamAt)
     later(() => {
       apiRef.current.announcer.say(pickLine("say-it-"), { priority: 6 })
-      setEnc((e) => (e.key === seq ? { ...e, phase: "say" } : e))
+      const foil = apiRef.current.drillFoil
+      const coach = foil ? `Sound drill: ${word.word.toUpperCase()}, not ${foil.word.toUpperCase()}` : null
+      setEnc((e) => (e.key === seq ? { ...e, phase: "say", coach } : e))
     }, slamAt + 900)
     return clear
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -93,18 +101,23 @@ export function useEncounter(gameState: GameState, { announcer, audio, audioEnab
   /** Lumen answers a speech attempt. The session tells the engine what happened. */
   const react = useCallback(
     (r: SpeechOutcome) => {
-      const a = apiRef.current.announcer
+      const { announcer: a, hints: h, drillFoil: foil, onReplay: replayed } = apiRef.current
+      const saidFoil = !!foil && r.heard.toLowerCase().includes(foil.word.toLowerCase())
+      const slow = r.verdict === "close" || saidFoil || (h === "more" && r.verdict === "wrong" && !!r.heard)
       setEnc((e) => {
         const attempts = e.attempts + 1
         let coach: string | null = null
-        if (r.verdict === "close") coach = `I heard “${r.heard}”. Again, slowly: ${word.word.toUpperCase()}`
+        if (saidFoil) coach = `That was “${foil!.word}”. Listen for the difference: ${word.word.toUpperCase()}`
+        else if (r.verdict === "close") coach = `I heard “${r.heard}”. Again, slowly: ${word.word.toUpperCase()}`
         else if (r.verdict === "wrong" && r.heard) coach = `I heard “${r.heard}”. Listen: ${word.word.toUpperCase()}`
         else if (r.verdict === "wrong" && r.engine === "unavailable") coach = "No speech engine here: type it or spell it on the board."
         else if (r.verdict === "wrong") coach = "I didn't catch that. Louder!"
         return { ...e, attempts, coach, phase: "say" }
       })
-      if (r.verdict === "close") a.say("again-slow", { priority: 9, thenWordId: word.id, slowWord: true })
-      else if (r.verdict === "wrong" && r.heard) a.say("wrong-1", { priority: 8, thenWordId: word.id })
+      if (slow) {
+        a.say("again-slow", { priority: 9, thenWordId: word.id, slowWord: true })
+        replayed?.()
+      } else if (r.verdict === "wrong" && r.heard) a.say("wrong-1", { priority: 8, thenWordId: word.id })
       else if (r.verdict === "wrong" && r.engine !== "unavailable") a.say("louder", { priority: 8 })
     },
     [word.id, word.word],
