@@ -6,10 +6,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Sparkles, Brain, Target, ArrowLeft, Play, Lightbulb, RefreshCw, CloudOff } from "lucide-react"
 import { LayerBadge } from "./layer-badge"
 import type { CoachBriefing, Difficulty, LearnerSummary } from "@/types/learner"
+import type { BriefingRequest } from "@/lib/coach-request"
 
 interface LearnerBriefingProps {
   difficulty: Difficulty
   summary: LearnerSummary
+  /** The learner's play data for the coach, built in lib/coach-request.ts (includes the A/B prompt version). */
+  request: BriefingRequest
   cachedBriefing: CoachBriefing | null
   onBack: () => void
   onStart: () => void
@@ -24,6 +27,7 @@ interface LearnerBriefingProps {
 export function LearnerBriefing({
   difficulty,
   summary,
+  request,
   cachedBriefing,
   onBack,
   onStart,
@@ -53,22 +57,7 @@ export function LearnerBriefing({
       const res = await fetch("/api/coach/briefing", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          difficulty,
-          totalSessions: summary.totalSessions,
-          totalWordsCompleted: summary.totalWordsCompleted,
-          bestStreak: summary.bestStreak,
-          masteredCount: summary.masteredCount,
-          learningCount: summary.learningCount,
-          newCount: summary.newCount,
-          dueForReviewCount: summary.dueForReviewCount,
-          strugglingWords: summary.strugglingWords.map((s) => ({
-            word: s.word,
-            definition: s.definition,
-            missRate: s.misses / Math.max(1, s.exposures),
-          })),
-          recentlyMastered: summary.recentlyMastered.map((s) => s.word),
-        }),
+        body: JSON.stringify(request),
       })
       if (!res.ok) throw new Error("Briefing failed")
       const data = (await res.json()) as CoachBriefing

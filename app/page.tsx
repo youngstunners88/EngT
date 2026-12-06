@@ -7,6 +7,7 @@ import { MainMenu } from "@/components/main-menu"
 import { LearnerBriefing } from "@/components/learner-briefing"
 import { useLearner } from "@/hooks/use-learner"
 import { freshBriefing } from "@/lib/mastery"
+import { buildBriefingRequest } from "@/lib/coach-request"
 import type { Difficulty } from "@/types/learner"
 
 /**
@@ -53,10 +54,14 @@ export default function Home() {
           <LearnerBriefing
             difficulty={difficulty}
             summary={learner.summary}
+            request={buildBriefingRequest(difficulty, learner.summary, learner.profile!)}
             cachedBriefing={learner.profile ? freshBriefing(learner.profile) : null}
             onBack={backToMenu}
             onStart={startGame}
-            onBriefingReady={(b) => void learner.setBriefing(b)}
+            onBriefingReady={(b) => {
+              void learner.setBriefing(b)
+              void learner.recordBriefing(b)
+            }}
           />
         ) : (
           <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white/60">Loading your progress…</div>

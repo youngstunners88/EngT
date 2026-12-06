@@ -20,7 +20,7 @@ import type { WordData } from "@/types/game"
 
 type ParticleTrigger = "word-complete" | "streak" | "level-up" | "game-over" | null
 
-export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn, onBackToMenu: () => void, opts: { promptVersion?: string } = {}) {
+export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn, onBackToMenu: () => void) {
   const [isPaused, setIsPaused] = useState(false)
   const [audioEnabled, setAudioEnabled] = useState(true)
   const [runKey, setRunKey] = useState(0)
@@ -35,7 +35,10 @@ export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn
 
   const director = useDirector(difficulty, learner)
   const { gameState, actions } = useGameState(difficulty, { isPaused: isPaused || countdown.active, pickWord: director.pickWord, tune: director.tune })
-  const session = useLearningSession(difficulty, gameState, learner, director, { promptVersion: opts.promptVersion })
+  const session = useLearningSession(difficulty, gameState, learner, director, {
+    // The coach arm this session was briefed with (E5 A/B), so outcomes can be compared per prompt version.
+    promptVersion: learner.profile?.lastBriefing?.promptVersion,
+  })
   /** Why this word is on screen, and the drill pair when it is a minimal-pair drill (debug overlay + banner). */
   const about = director.about(gameState.targetWord.id)
   const audio = useAudio()
