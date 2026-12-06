@@ -15,15 +15,19 @@ const SLOW_COMPLETION_MS = 25_000
 const STRUGGLE_MISS_RATE = 0.34
 
 /** Update a word stat after the learner completes it. */
-export function applyCompletion(stat: WordStat, timeToCompleteMs: number, now: number): WordStat {
+/**
+ * `quality` follows SM-2: 4 = recalled (typed / spelled on the board), 5 = recalled out loud (Voice Blast).
+ * Speaking is the stronger signal: mastery climbs faster and the interval stretches further.
+ */
+export function applyCompletion(stat: WordStat, timeToCompleteMs: number, now: number, quality: 4 | 5 = 4): WordStat {
   const isSlow = timeToCompleteMs > SLOW_COMPLETION_MS
   const newCompletes = stat.completes + 1
   const newAvg = stat.avgCompleteMs
     ? Math.round((stat.avgCompleteMs * stat.completes + timeToCompleteMs) / newCompletes)
     : timeToCompleteMs
 
-  const easiness = clamp(stat.easiness + (isSlow ? -0.05 : 0.1), 1.3, 3.0)
-  const mastery = Math.min(5, stat.mastery + 1)
+  const easiness = clamp(stat.easiness + (isSlow ? -0.05 : quality === 5 ? 0.15 : 0.1), 1.3, 3.0)
+  const mastery = Math.min(5, stat.mastery + (quality === 5 ? 2 : 1))
   const intervalMinutes =
     stat.intervalMinutes === 0 ? 5 : Math.max(5, Math.round(stat.intervalMinutes * easiness))
 
@@ -33,6 +37,7 @@ export function applyCompletion(stat: WordStat, timeToCompleteMs: number, now: n
     easiness,
     intervalMinutes,
     completes: newCompletes,
+    spokenCorrect: (stat.spokenCorrect ?? 0) + (quality === 5 ? 1 : 0),
     avgCompleteMs: newAvg,
     lastSeenAt: now,
     nextDueAt: now + intervalMinutes * 60_000,

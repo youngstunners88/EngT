@@ -1,6 +1,8 @@
 # EngT — router for Claude Code
 
-English-vocabulary Tetris. Letters fall; the player spells the target word on the board **or** types it.
+**Word Tower — Speak to Survive.** English-vocabulary falling blocks. Every word is an encounter: Lumen spells it aloud letter by
+letter, then the player **says it** (Voice Blast, the strongest move), types it (Letter Strike) or spells it on the board (Word Burst)
+before its fuse burns out. Courage, Hype → Fever and boss floors raise the stakes.
 An SM-2 learner model decides which word comes next; a coach briefs the player before each session.
 
 **This file is the front door.** Read it, pick a row in §3, read only the `CONTEXT.md` files that row names, then work.
@@ -13,7 +15,9 @@ npm install          # React 18 is pinned on purpose: Next 14 requires it
 npm run dev          # http://localhost:3000  (Claude Browser preview: "engt-dev" on :3123)
 npm run typecheck    # must be 0 errors — next.config ignores type errors at build, so this is the real gate
 npm run build
-npm run voice        # re-render announcer + word clips (Piper, offline) after editing data/announcer.json or words
+npm test             # Vitest: engine rules, speech matching, profile migration
+npm run voice        # re-render announcer, letter and word clips (Piper, offline) after editing data/announcer.json or words
+npm run voice:el     # ElevenLabs hero voices: dry run + character count; `-- --yes` spends credits (ask the owner first)
 ```
 
 No env vars are needed to play. `.env.example` lists the optional ones (coach AI, ElevenLabs).
@@ -31,7 +35,7 @@ Dependencies point **down only**. A layer never imports from a layer above it.
 | 5 | **Screens** | `app/page.tsx`, `components/*` | Layout, which screen is showing, wiring hooks to UI, input events | Hold game rules, mastery math, storage calls or fetches to third parties |
 | 4 | **Bridge** | `hooks/use-learning-session.ts` | Turning game events into learner events; giving the engine an SM-2 word picker | Render anything; know board geometry |
 | 3 | **Learner model** | `hooks/use-learner.ts`, `lib/mastery.ts`, `lib/learner-store.ts`, `types/learner.ts` | Mastery, review scheduling, profile persistence (the only code that touches localStorage) | Know about pieces, boards or React UI |
-| 2 | **Game engine** | `hooks/use-game-state.ts`, `data/pieces.ts`, `types/game.ts` | Board, pieces, gravity, clears, scoring, pause | Import the learner model, play sound, call the network. Word choice is **injected** via `pickWord` |
+| 2 | **Game engine** | `lib/engine/*` (pure rules), `hooks/use-game-state.ts` (timers), `data/pieces.ts`, `types/game.ts` | Board, pieces, gravity, clears, scoring, pause | Import the learner model, play sound, call the network. Word choice is **injected** via `pickWord` |
 | 1 | **Content** | `data/words.ts` | The vocabulary lists | Contain logic |
 | — | **Feedback** (side layer) | `hooks/use-audio.ts`, `use-background-music.ts`, `use-speech.ts`, `use-elevenlabs-voice.ts`, `components/particle-effects.tsx` | Sound, voice, particles | Change game state |
 | — | **Server boundary** | `app/api/*` | All secrets and all third-party AI/TTS calls | Be required for play — every route has a working fallback |
@@ -49,7 +53,9 @@ Assets made with creative-hub tools enter **only** through `public/` (see §4).
 | Coach briefing text / AI | `app/api/CONTEXT.md`, `claude-pack/planning/security-and-api-policy.md` | `app/api/coach/briefing/route.ts`, `components/learner-briefing.tsx` | `claude-api` skill for model/SDK questions | Works with **no** key (fallback) and with a key |
 | Voice / TTS | `app/api/CONTEXT.md` | `app/api/elevenlabs/speak/route.ts`, `hooks/use-elevenlabs-voice.ts` | — | Browser speech takes over when the API fails |
 | Adding or changing words | `data/CONTEXT.md`, `claude-pack/curriculum/word-selection.md` | `data/words.ts` | skill `claude-pack/skills/curriculum-designer-skill.md`; Tesseract lane (§4) for scanned lists | Ids stay unique and are never reused |
-| Game feel: stakes, hazards, combos, juice, events | skill `engt-game-feel` | `lib/engine/hazards.ts`, `hooks/use-game-state.ts`, `hooks/use-game-fx.ts` | skills `engt-game-feel`, `engt-playtest` | Event fires with picture + sound + voice at both sizes |
+| Game feel: stakes, hazards, combos, juice, events, fuse, Courage, Fever, bosses | skill `engt-game-feel` | `lib/engine/rules.ts`, `lib/engine/adventure.ts`, `hooks/use-game-fx.ts` | skills `engt-game-feel`, `engt-playtest` | `npm test` green; event fires with picture + sound + voice at both sizes |
+| "Say it!": speech recognition, matching, mic UX | skill `engt-speech` | `lib/speech-match.ts`, `hooks/use-speech-check.ts`, `app/api/speech/check/route.ts`, `hooks/use-encounter.ts` | skill `engt-speech`, `security-review` | Works with the mic denied; route caps size, logs nothing |
+| Animation: canvas FX, GSAP timelines, the cast | `components/CONTEXT.md` | `components/fx-canvas.tsx`, `components/cast/*`, `components/encounter-banner.tsx` | skill `engt-game-feel` | Reduced motion respected; no scroll at both sizes |
 | Announcer / character voices / word pronunciation | skill `engt-voice` | `data/announcer.json` → `npm run voice` | skill `engt-voice` | Clip plays in-game; licence in `LICENCES.md` |
 | Music, SFX | skill `engt-music-sfx` | `hooks/use-background-music.ts`, `hooks/use-audio.ts` | skill `engt-music-sfx` | Audible at session start; voice stays on top of the mix |
 | Look, layout, animation, polish | `components/CONTEXT.md`, `claude-pack/gameplay/feedback-and-polish.md` | `components/*`, `app/globals.css`, `tailwind.config.ts` | `frontend-design` + `impeccable` per root CLAUDE.md (**not installed yet** — until then `design:design-critique`, `design:accessibility-review`) | Screenshots at 375px and desktop look right |
@@ -69,9 +75,14 @@ Which tool serves which game need, and the rules, are in **`claude-pack/creative
 
 ## 5. Rules that are easy to break
 
+- **Never leave a game running.** Close every browser tab and stop every dev server you started before ending a turn
+  (skill `engt-playtest` §4). A hidden tab pauses itself and goes silent (`use-game-session.ts`); keep it that way.
+
 - **Letters are reserved for typing.** Never bind a letter key as a hotkey while a game is running (pause = Esc).
 - **Play never waits on the network.** AI and TTS are optional; every call has a fallback.
 - **Never rename `english-tetris.learner.v1`** or change `WordStat` fields without a migration in `lib/learner-store.ts` — that is the player's saved progress.
 - **Mobile and desktop shells must stay in step.** Shared logic goes in hooks, not duplicated in both shells.
 - `components/ui/*` is shadcn-generated. Don't hand-edit it; add or regenerate through shadcn.
+- **Hold Enter = Say it!** (push-to-talk). The mic opens only while held; never record otherwise.
+- **The engine never imports Pixi, GSAP, audio or the learner model.** Fx react to events.
 - Log meaningful changes in `claude-pack/docs/build-log.md` (date, change, reason, files).

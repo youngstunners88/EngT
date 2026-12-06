@@ -38,7 +38,23 @@ node --experimental-strip-types --no-warnings <scratchpad>/hz.test.ts
   (`.tracking-\[0\.12em\]` text) → expect a `Redemption` callout and `.fx-beam`.
 - `resize_window` to `{ width: 375, height: 667 }`, reload, repeat; reset to `desktop` when done.
 
-## 4. Proof
+## 4. Shut it down (mandatory, every time)
+
+The owner found several EngT games playing music in the background on 2026-12-05 because test tabs and dev servers were
+left running. Before you end ANY turn in which you opened the game:
+
+1. `tabs_context`, then `tabs_close` every tab you opened (closing the last one closes the pane).
+2. `preview_list`, then `preview_stop` every server you started. Never leave `next dev` running "for the owner"; if they
+   want to play, they ask, and you tell them the URL and that it's running.
+3. Confirm: `ps -eo pid,args | grep -E "next dev|next-server" | grep -v grep` prints nothing you started, and
+   `wpctl status` shows no un-paused EngT/Chromium stream.
+4. One dev server at a time. Reuse the running one (`preview_start` reuses by name) instead of starting another port.
+5. When handing work to another session, tell it to do the same.
+
+The game itself also guards this: `hooks/use-game-session.ts` pauses the game (music and voice follow) whenever the tab is
+hidden, and music never autoplays in a hidden tab. Don't remove that.
+
+## 5. Proof
 
 Screenshot both sizes mid-action (callout or danger visible). Report what you could **not** verify (e.g. the audio's sound
 quality itself; you can measure loudness with ffmpeg `volumedetect`, not taste). Add a build-log entry.

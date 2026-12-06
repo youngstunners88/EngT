@@ -13,7 +13,10 @@ The board is a stage with a cast. Every meaningful thing that happens is an **ev
 | Job | File | Rule |
 |---|---|---|
 | Pure board rules (burst, strike, snare, gem, danger, landing) | `lib/engine/hazards.ts` | No React, no timers, `rand` injectable |
-| Engine state + event emission | `hooks/use-game-state.ts` (`withEvents`, `resolveWordClear`) | Updaters stay pure; events are data, never sound |
+| State transitions + event emission (lock, speak, typed, fuse, Courage, Fever, boss) | `lib/engine/rules.ts` (+ numbers in `adventure.ts`) | Pure, `Deps` injected, tested in `rules.test.ts` |
+| Timers: gravity, hit-stop, slow-mo | `hooks/use-game-state.ts` | Events with `freezeMs` hold gravity |
+| Canvas FX / camera punch / Word Book flight | `components/fx-canvas.tsx`, `usePunch` in `board-fx.tsx` | Driven by `fx.bursts`, `fx.punch`, `fx.fly` |
+| The cast reacting | `components/cast/*` | Driven by `fx.mood` + `announcer.speaker/level` |
 | Event types | `types/game.ts` `GameEventType` | Add the type here first |
 | Event → shake / flash / ghost / trail / popup / voice / haptics | `hooks/use-game-fx.ts` | `PRIORITY` decides the one callout per batch |
 | Visual pieces | `components/board-fx.tsx`, `components/game-board.tsx`, `app/globals.css` (`fx-*`, `cell-*`) | CSS keyframes, reduced-motion block at the end |
@@ -23,9 +26,9 @@ The board is a stage with a cast. Every meaningful thing that happens is an **ev
 
 ## Recipe: add a new mechanic in 6 steps
 
-1. Rule as a pure function in `hazards.ts` + a quick assertion (see `engt-playtest`).
+1. Rule as a pure function in `hazards.ts` / `adventure.ts` + a Vitest case.
 2. New `GameEventType` with a one-line comment.
-3. Emit it in `use-game-state.ts` with `intensity` 0..1, `points`, `cells` (snapshot **before** removal), `word`/`wordId` if a word is involved.
+3. Emit it in `lib/engine/rules.ts` with `intensity` 0..1, `points`, `cells` (snapshot **before** removal), `word`/`wordId` if a word is involved.
 4. In `use-game-fx.ts`: add to `PRIORITY`, the switch (shake level, flash tone, sfx, vibrate, ghosts), and `cueFor` (title + line id).
 5. Add 2-3 voiced lines to `data/announcer.json` under a character, run `npm run voice`.
 6. Play it (skill `engt-playtest`) at 1024×768 and 375×667.
@@ -34,7 +37,10 @@ The board is a stage with a cast. Every meaningful thing that happens is an **ev
 
 - Gravity ms: easy 800, medium 650, hard 500; −60 per level, floor 90.
 - Snare chance 5% +1.2%/level, cap 16%. Gem 8%. Danger at stack height 14. Redemption wipes 2 rows.
-- Scores: line 100×lvl, word 500×streak, gem 250×lvl, combo 100×(n−1)×lvl, defuse 300×lvl, redemption 1000×lvl.
+- Scores: line 100×lvl, typed/burst 500×streak, spell-cast 650×streak, **voice blast 800×streak**, gem 250×lvl, combo 100×(n−1)×lvl, defuse 300×lvl, redemption 1000×lvl; Fever ×2.
+- Fuse 10 pieces, −1 per 2 floors, min 6, boss −2 (min 4); warn at 30%. Gloom Surge = 2 junk rows + −1 Courage.
+- Courage 3. Hype: say +35, spell aloud +25, close +10, loud +10 → Fever 10 s (gravity ×0.6). Boss every 3rd floor: voice −34, word −12, lines −5.
+- Hit-stop: voice 90 ms, quake 70 ms, boss 120 ms (×2 on defeat). Summon: gravity ×0.5 for 600 + 420×letters + 1200 ms.
 - Shake: sm 2px/0.22s (soft drops, short slams), md 5px (multi-line, words), lg 10px (quake, snare, game over).
 
 ## Feel rules
@@ -49,5 +55,5 @@ The board is a stage with a cast. Every meaningful thing that happens is an **ev
 
 ## Ideas backlog (ranked by fun per hour)
 
-Hold piece + 7-bag (NEXT-SESSION-PROMPT Phase 1), hit-stop 60 ms on quake, slow-mo on redemption, boss word every 5 levels
-(longer word, snare rain until spelled), gem chain (2 gems in one clear = jackpot), music layer switch on combo ≥3.
+Wager ("Double": bet the streak on a first-try say), Snag's per-realm tricks (a "mute" snare hiding one banner letter), hold piece,
+lock delay, gem chain jackpot, ComfyUI realm backgrounds, crowd SFX bed that swells with Hype (Earshot).
