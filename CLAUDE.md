@@ -80,8 +80,8 @@ Which tool serves which game need, and the rules, are in **`claude-pack/creative
 
 ## 5. Rules that are easy to break
 
-- **Never leave a game running.** Close every browser tab and stop every dev server you started before ending a turn
-  (skill `engt-playtest` §4). A hidden tab pauses itself and goes silent (`use-game-session.ts`); keep it that way.
+- **Never leave a game running.** Close every browser tab you opened before ending a turn, and **always give the owner the
+  playtest link**: keep exactly one dev server (`engt-dev`, :3123) up for it and say so; stop any others (skill `engt-playtest` §4). A hidden tab pauses itself and goes silent (`use-game-session.ts`); keep it that way.
 
 - **Letters are reserved for typing.** Never bind a letter key as a hotkey while a game is running (pause = Esc).
 - **Play never waits on the network.** AI and TTS are optional; every call has a fallback.
