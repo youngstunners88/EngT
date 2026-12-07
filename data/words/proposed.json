@@ -1,0 +1,4 @@
+{
+  "note": "Owner approval queue. scripts/propose-words.mjs appends validated candidates here; scripts/approve-words.mjs moves approved ids to approved.json.",
+  "words": []
+}

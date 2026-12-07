@@ -44,14 +44,92 @@ export interface WordStat {
   nextDueAt: number
 }
 
+/** How an encounter ended (v3). `board` = spelled on the board (Word Burst). */
+export type ResolvedHow = "voice" | "spell-cast" | "typed" | "board" | "timeout" | "game_over"
+
+/**
+ * Learner events. Telemetry rule (claude-pack/ai-learning-engine/telemetry.md): every field names the decision it
+ * informs. v3 fields are optional so v1/v2 events in saved profiles still type-check.
+ */
 export type LearnerEvent =
-  | { type: "session_started"; at: number; difficulty: Difficulty }
+  | { type: "session_started"; at: number; difficulty: Difficulty; /** Coach prompt arm for this session (E5 A/B). */ promptVersion?: string }
   | { type: "session_ended"; at: number; difficulty: Difficulty; wordsCompleted: number; durationMs: number }
   | { type: "word_shown"; at: number; wordId: string; word: string }
   | { type: "word_completed"; at: number; wordId: string; word: string; timeToCompleteMs: number }
   | { type: "word_missed"; at: number; wordId: string; word: string; reason: "timeout" | "game_over" | "skipped" }
   /** A "Say it!" attempt. verdict = what the matcher decided; engine = which recogniser heard it. */
-  | { type: "spoken"; at: number; wordId: string; word: string; verdict: "correct" | "close" | "spelled" | "wrong"; attempts: number; engine: string }
+  | {
+      type: "spoken"
+      at: number
+      wordId: string
+      word: string
+      verdict: "correct" | "close" | "spelled" | "wrong"
+      attempts: number
+      engine: string
+      /** v3 · transcript text only, never audio → pronunciation profile (E2): which phoneme the learner substitutes. */
+      heard?: string
+      /** v3 · word summoned → this attempt → speed trend and fuse sizing (director). */
+      latencyMs?: number
+      /** v3 · spoke up → confidence signal for feedback tone. */
+      loud?: boolean
+      /** v3 · 1-based attempt number within the encounter → first-try success rate (flow-zone target). */
+      attemptIndex?: number
+      /** v3 · replays heard before this attempt (listen / slow) → hint dependency → hint generosity. */
+      hintsBefore?: number
+    }
+  /** v3 · a wrong letter while typing → letter weakness map → which spelling drills / words to schedule. */
+  | { type: "typed_error"; at: number; wordId: string; word: string; position: number; expected: string; got: string }
+  /** v3 · how an encounter ended, with its stakes → Elo update (ability + word difficulty) and director bounds. */
+  | {
+      type: "resolved"
+      at: number
+      wordId: string
+      word: string
+      how: ResolvedHow
+      /** First action succeeded with no miss / wrong attempt → first-try success (75–85 % target). */
+      firstTry: boolean
+      latencyMs: number
+      fuseLeft: number
+      fuseTotal: number
+      danger: boolean
+      fever: boolean
+      boss: boolean
+    }
+  /** v3 · one per run → frustration risk (quits, short runs) and engagement trend. */
+  | {
+      type: "session_summary"
+      at: number
+      difficulty: Difficulty
+      durationMs: number
+      ended: "quit" | "game_over" | "restart"
+      wordsCompleted: number
+      courageLost: number
+      fevers: number
+      avgLatencyMs: number
+      promptVersion?: string
+    }
+  /** v3 · a minimal-pair drill ("think / sink") → whether the phoneme confusion is shrinking. */
+  | { type: "drill"; at: number; pattern: string; target: string; foil: string; verdict: "correct" | "close" | "wrong"; heard?: string }
+  /** v3 · measured effect of a coach briefing on its focus words → which prompt version / hooks work (E5, E7). */
+  | {
+      type: "hook_outcome"
+      at: number
+      promptVersion: string
+      word: string
+      /** First-try success on the word before the briefing (0..1, null = no data). */
+      before: number | null
+      after: number
+      samples: number
+    }
+
+/** v3 · what the coach told this learner, so the next session can measure it (E5). */
+export interface BriefingRecord {
+  at: number
+  promptVersion: string
+  focusWords: string[]
+  /** Set once the outcome has been measured. */
+  measured?: boolean
+}
 
 /**
  * The full learner profile. This is the "data the system has about THIS player"
@@ -77,6 +155,12 @@ export interface LearnerProfile {
 
   /** Profile schema version (v1 had no field). */
   version: number
+  /** v3 · learner model (Elo, phoneme and letter maps). Rebuilt from events if missing. */
+  model?: import("@/lib/learner-model").LearnerModel
+  /** v3 · a grown-up's word list (photo or typed), validated; mixed into play by the director. */
+  customWords?: import("@/lib/word-list").CustomWord[]
+  /** v3 · briefings given, newest last (capped), for hook-outcome tracking. */
+  briefings?: BriefingRecord[]
   /** One-off UI flags, e.g. the first-run tutorial. */
   flags: { tutorialDone?: boolean; micExplained?: boolean }
 }
@@ -92,6 +176,8 @@ export interface CoachBriefing {
   source: "ai" | "fallback"
   /** Which provider answered: "groq", "gateway" or "rules". Optional — older cached briefings lack it. */
   provider?: string
+  /** v3 · which versioned coach prompt produced it (app/api/coach/prompts/). */
+  promptVersion?: string
   /** A short, human paragraph addressed to this specific learner. */
   message: string
   /** Today's planned focus, in one sentence. */

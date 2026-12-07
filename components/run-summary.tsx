@@ -112,6 +112,7 @@ export function RunSummary({ gameState, announcer, onRestart, onReview, compact 
           current && (
             <>
               <div className="text-[10px] uppercase tracking-[0.3em] text-amber-200/70 font-bold">Say them again · {idx + 1}/{review.length}</div>
+              <WordCard key={current.id} id={current.id} />
               <div className="mt-2 text-[clamp(1.8rem,11cqw,3.4rem)] font-black tracking-[0.12em] text-white">{current.word.toUpperCase()}</div>
               <div className="text-xs text-white/60">{current.definition}</div>
               <div className="mt-4 flex items-center justify-center gap-3">
@@ -157,5 +158,21 @@ function Tile({ label, value, tone, icon }: { label: string; value: number; tone
       <div className={`flex items-center justify-center gap-1 font-black text-[1.4em] leading-none ${tone}`}>{icon}{value}</div>
       <div className="mt-0.5 uppercase tracking-wider text-white/45 text-[0.75em]">{label}</div>
     </div>
+  )
+}
+
+/** The word's illustration card (ComfyUI, public/art/words/<id>.webp), shown only once it has loaded: most words have none yet. */
+function WordCard({ id }: { id: string }) {
+  const [ok, setOk] = useState(false)
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={`/art/words/${id}.webp`}
+      alt=""
+      width={72}
+      height={72}
+      onLoad={() => setOk(true)}
+      className={ok ? "mx-auto mt-2 h-[72px] w-[72px] rounded-2xl object-cover shadow-lg shadow-black/40" : "hidden"}
+    />
   )
 }

@@ -33,7 +33,20 @@ interface Particle {
 
 type PixiModule = typeof import("pixi.js")
 
-export function FxCanvas({ fx, paused, fever, boardSelector = ".board-grid" }: { fx: FxState; paused: boolean; fever: boolean; boardSelector?: string }) {
+export function FxCanvas({
+  fx,
+  paused,
+  fever,
+  boardSelector = ".board-grid",
+  mastered = null,
+}: {
+  fx: FxState
+  paused: boolean
+  fever: boolean
+  boardSelector?: string
+  /** A word the learner just came to own (mastery ≥ 4): gold particles gather into it, then scatter. */
+  mastered?: { key: number; word: string } | null
+}) {
   const hostRef = useRef<HTMLDivElement>(null)
   const apiRef = useRef<{
     burst: (x: number, y: number, n: number, tone: FxTone, speed: number) => void
@@ -41,6 +54,7 @@ export function FxCanvas({ fx, paused, fever, boardSelector = ".board-grid" }: {
     fly: (word: string, from: DOMRect, to: DOMRect, tone: FxTone) => void
     setPaused: (p: boolean) => void
     setFever: (f: boolean) => void
+    form: (word: string, cx: number, cy: number) => void
   } | null>(null)
 
   // Boot Pixi once.
@@ -101,9 +115,32 @@ export function FxCanvas({ fx, paused, fever, boardSelector = ".board-grid" }: {
         const ringList: { g: InstanceType<PixiModule["Graphics"]>; x: number; y: number; t: number; max: number; color: number; power: number }[] = []
         const flyList: { t: InstanceType<PixiModule["Text"]>; x0: number; y0: number; x1: number; y1: number; cx: number; cy: number; age: number; delay: number; dur: number }[] = []
         let feverOn = false
+        // Mastery celebration (technique ported from the hub's threejs/gold-particles sketch, in Pixi): particles fly in
+        // from random points, settle on the pixels of the word, twinkle, then burst out as normal particles.
+        const formList: { sprite: InstanceType<PixiModule["Sprite"]>; sx: number; sy: number; tx: number; ty: number; age: number; delay: number }[] = []
+        const formLayer = new PIXI.Container()
+        app.stage.addChild(formLayer)
 
         app.ticker.add((ticker) => {
           const dt = Math.min(ticker.deltaMS, 50) / 1000
+          for (let i = formList.length - 1; i >= 0; i--) {
+            const f = formList[i]
+            f.age += dt
+            const t = Math.max(0, f.age - f.delay)
+            const IN = reduced ? 0.01 : 0.9
+            const HOLD = 0.8
+            if (t <= IN) {
+              const e = 1 - Math.pow(1 - t / IN, 3)
+              f.sprite.position.set(f.sx + (f.tx - f.sx) * e, f.sy + (f.ty - f.sy) * e)
+              f.sprite.alpha = 0.3 + 0.7 * e
+            } else if (t <= IN + HOLD) {
+              f.sprite.alpha = 0.75 + 0.25 * Math.sin((f.age + i) * 18)
+            } else {
+              if (!reduced) spawn(f.tx, f.ty, (Math.random() - 0.5) * 260, -120 - Math.random() * 220, 0.7, 3, 0xfde68a)
+              f.sprite.destroy()
+              formList.splice(i, 1)
+            }
+          }
           for (const slot of pool) {
             if (!slot.alive) continue
             const p = slot.p
@@ -188,6 +225,41 @@ export function FxCanvas({ fx, paused, fever, boardSelector = ".board-grid" }: {
               flyList.push({ t, x0, y0, x1, y1, cx: (x0 + x1) / 2, cy: Math.min(y0, y1) - 160, age: 0, delay: i * 0.06, dur: reduced ? 0.3 : 0.85 })
             })
           },
+          form: (word, cx, cy) => {
+            const c = document.createElement("canvas")
+            const fontPx = 64
+            const ctx = c.getContext("2d")
+            if (!ctx) return
+            ctx.font = `900 ${fontPx}px system-ui, sans-serif`
+            const w = Math.ceil(ctx.measureText(word.toUpperCase()).width) + 8
+            c.width = w
+            c.height = fontPx + 16
+            ctx.font = `900 ${fontPx}px system-ui, sans-serif`
+            ctx.fillStyle = "#fff"
+            ctx.textBaseline = "middle"
+            ctx.fillText(word.toUpperCase(), 4, c.height / 2)
+            const data = ctx.getImageData(0, 0, c.width, c.height).data
+            const scale = Math.min(1, (window.innerWidth * 0.8) / c.width)
+            const step = phone ? 5 : 4
+            const pts: [number, number][] = []
+            for (let y = 0; y < c.height; y += step) for (let x = 0; x < c.width; x += step) if (data[(y * c.width + x) * 4 + 3] > 128) pts.push([x, y])
+            const max = Math.round((phone ? 260 : 420) * (reduced ? 0.3 : 1))
+            const pick = pts.length > max ? pts.filter((_, i) => i % Math.ceil(pts.length / max) === 0) : pts
+            for (const [x, y] of pick) {
+              const sprite = new PIXI.Sprite(tex)
+              sprite.anchor.set(0.5)
+              sprite.blendMode = "add"
+              sprite.tint = Math.random() < 0.7 ? 0xfcd34d : 0xfff7d6
+              sprite.scale.set(0.28)
+              const a = Math.random() * Math.PI * 2
+              const d = 220 + Math.random() * 260
+              const sx = cx + Math.cos(a) * d
+              const sy = cy + Math.sin(a) * d
+              sprite.position.set(sx, sy)
+              formLayer.addChild(sprite)
+              formList.push({ sprite, sx, sy, tx: cx + (x - c.width / 2) * scale, ty: cy + (y - c.height / 2) * scale, age: 0, delay: Math.random() * 0.25 })
+            }
+          },
           setPaused: (p) => (p ? app.ticker.stop() : app.ticker.start()),
           setFever: (f) => {
             feverOn = f && !reduced
@@ -212,6 +284,14 @@ export function FxCanvas({ fx, paused, fever, boardSelector = ".board-grid" }: {
 
   useEffect(() => apiRef.current?.setPaused(paused), [paused])
   useEffect(() => apiRef.current?.setFever(fever), [fever])
+
+  useEffect(() => {
+    if (!mastered) return
+    const board = document.querySelector(boardSelector)?.getBoundingClientRect()
+    const cx = board ? board.left + board.width / 2 : window.innerWidth / 2
+    const cy = board ? board.top + board.height * 0.35 : window.innerHeight / 3
+    apiRef.current?.form(mastered.word, cx, cy)
+  }, [mastered, boardSelector])
 
   // Bursts and rings from cleared cells.
   useEffect(() => {
