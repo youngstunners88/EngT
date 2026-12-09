@@ -76,6 +76,10 @@ export type LearnerEvent =
       attemptIndex?: number
       /** v3 · replays heard before this attempt (listen / slow) → hint dependency → hint generosity. */
       hintsBefore?: number
+      /** v3.1 · "tap" or "hold" → which press style players use → the mic button's default hint. */
+      mode?: "tap" | "hold"
+      /** v3.1 · browser family only (chrome / safari-ios / firefox …, no version) → engine success per browser → default engine order. */
+      browser?: string
     }
   /** v3 · a wrong letter while typing → letter weakness map → which spelling drills / words to schedule. */
   | { type: "typed_error"; at: number; wordId: string; word: string; position: number; expected: string; got: string }

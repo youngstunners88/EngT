@@ -56,7 +56,7 @@ Assets made with creative-hub tools enter **only** through `public/` (see §4).
 | Voice / TTS | `app/api/CONTEXT.md` | `app/api/elevenlabs/speak/route.ts`, `hooks/use-elevenlabs-voice.ts` | — | Browser speech takes over when the API fails |
 | Adding or changing words | `data/CONTEXT.md`, `claude-pack/curriculum/word-selection.md` | `data/words.ts` | skill `claude-pack/skills/curriculum-designer-skill.md`; Tesseract lane (§4) for scanned lists | Ids stay unique and are never reused |
 | Game feel: stakes, hazards, combos, juice, events, fuse, Courage, Fever, bosses | skill `engt-game-feel` | `lib/engine/rules.ts`, `lib/engine/adventure.ts`, `hooks/use-game-fx.ts` | skills `engt-game-feel`, `engt-playtest` | `npm test` green; event fires with picture + sound + voice at both sizes |
-| "Say it!": speech recognition, matching, mic UX | skill `engt-speech` | `lib/speech-match.ts`, `hooks/use-speech-check.ts`, `app/api/speech/check/route.ts`, `hooks/use-encounter.ts` | skill `engt-speech`, `security-review` | Works with the mic denied; route caps size, logs nothing |
+| "Say it!": speech recognition, matching, mic UX | skill `engt-speech` | `lib/talk-gesture.ts` (tap/hold), `lib/speech-match.ts`, `hooks/use-speech-check.ts`, `hooks/on-device-stt.ts`, `app/api/speech/check/route.ts`, `hooks/use-encounter.ts` | skill `engt-speech`, `security-review`; `?mic` panel | Tap **and** hold work first try; works with the mic denied; route caps size, logs nothing |
 | Animation: canvas FX, GSAP timelines, the cast | `components/CONTEXT.md` | `components/fx-canvas.tsx`, `components/cast/*`, `components/encounter-banner.tsx` | skill `engt-game-feel` | Reduced motion respected; no scroll at both sizes |
 | Announcer / character voices / word pronunciation | skill `engt-voice` | `data/announcer.json` → `npm run voice` | skill `engt-voice` | Clip plays in-game; licence in `LICENCES.md` |
 | Music, SFX | skill `engt-music-sfx` | `hooks/use-background-music.ts`, `hooks/use-audio.ts` | skill `engt-music-sfx` | Audible at session start; voice stays on top of the mix |
@@ -68,6 +68,7 @@ Assets made with creative-hub tools enter **only** through `public/` (see §4).
 | Progress screen, weekly report, teacher word lists, data export/import | `components/CONTEXT.md` | `components/progress/*`, `lib/progress.ts`, `hooks/use-progress.ts`, `app/api/wordlist` | `dataviz` for charts; `design:design-critique` | Fits 1024×768 and 375×667 with no page scroll |
 | Generated / imported words, word cards, medals, SFX, recap video | `data/CONTEXT.md` | `data/words/`, `scripts/*`, `recap/` | skill `engt-content-pipeline` | Validated against the lexicon, licence in `LICENCES.md`, owner approved |
 | Product direction / what to build next | `claude-pack/planning/CONTEXT.md`, `claude-pack/planning/layer3-roadmap.md` | `claude-pack/docs/build-log.md` | — | Decision recorded in the build log |
+| **Which layer to build at** (any new feature: rent / build / learn) | `claude-pack/planning/coach-lessons.md` (the layer test) | — | — | Build log names the layer; commodity parts sit behind an interface; the feature emits an event with a `learning-run` path |
 
 ## 4. Creative-hub tools (`~/creative-hub`)
 
@@ -88,6 +89,7 @@ Which tool serves which game need, and the rules, are in **`claude-pack/creative
 - **Never rename `english-tetris.learner.v1`** or change `WordStat` fields without a migration in `lib/learner-store.ts` — that is the player's saved progress.
 - **Mobile and desktop shells must stay in step.** Shared logic goes in hooks, not duplicated in both shells.
 - `components/ui/*` is shadcn-generated. Don't hand-edit it; add or regenerate through shadcn.
-- **Hold Enter = Say it!** (push-to-talk). The mic opens only while held; never record otherwise.
+- **Say it! = tap or hold** (the mic button or Enter): a tap listens until the player stops talking, a hold until release
+  (`lib/talk-gesture.ts`). The mic is opened per attempt and closed right after; never record otherwise.
 - **The engine never imports Pixi, GSAP, audio or the learner model.** Fx react to events.
 - Log meaningful changes in `claude-pack/docs/build-log.md` (date, change, reason, files).

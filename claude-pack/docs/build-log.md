@@ -191,3 +191,41 @@ owner/session, not by me — the kill was blocked).
 so only the hardest words are drawn (`npm run art:words` continues the rest overnight; or install a CUDA 11.8 PyTorch, ~2.5 GB —
 owner's call). Lexicon download, Earshot reinstall (GitHub code), Wiktionary etymologies (CC BY-SA → skipped, so no etymology
 reveal), real-microphone playtest (no mic in the pane; owner with OBS), MediaPipe mouth-shape feedback (children: camera off).
+
+## 2026-12-09 — "Find Every Word" + itch launch, Phase 1: "Say it!" fixed (branch `feat/itch-launch`, cut from `feat/layer3`)
+
+**Root cause (reproduced, not guessed).** The dev-server log showed zero `POST /api/speech/check` in the owner's session,
+so no recording ever finished. Two causes, both on the client: (1) in the owner's real Chrome the mic permission was still
+`prompt` (never granted, one input device present) — the button was **hold-only** and opening the mic is async: a click
+released before `getUserMedia` resolved, `stop()` returned early because `listeningRef` wasn't set yet, and on the first press
+the permission prompt swallowed the release. Listening then started after the player had spoken and ended silently at 4 s.
+(2) In the Claude app's browser pane the mic is hard-blocked (`NotAllowedError`), and the only sign was grey text under the
+button. Groq was fine (`GET` → `{"engines":["groq"]}`).
+
+**Fix.** `lib/talk-gesture.ts` — a pure press machine: tap (< 250 ms, or any press interrupted by the permission prompt) keeps
+listening until end of speech (700 ms quiet after ≥ 120 ms of speech, from the analyser level), a second tap, or 5 s; hold stops
+on release (4 s cap); a release during mic opening is remembered; a press after 6 s of "opening" (ignored prompt) retries.
+The mic stream is now closed after every attempt (before, it stayed open after the first use). Clear mic states: denied (browser-
+specific fix, or "Open in its own window" when framed, e.g. itch), no device, busy, unsupported — as a red banner, and the
+disabled button says why ("Wait for GO", "Paused", …). Mic primed on the briefing screen (`components/mic-primer.tsx`) and in
+the tutorial. `?mic` diagnostics panel (`components/mic-diagnostics.tsx`); `?mic=local` skips the server to test the itch chain.
+
+**On-device recognition (owner chose on-device, 2026-12-09).** Measured in the browser on this laptop, 90 clips = 30 game words
+× (Piper alba, alba + pink noise at 1.08×, Piper US male):
+
+| Engine | Heard | False accepts (other word's audio) | Median time | Download |
+|---|---|---|---|---|
+| **Vosk small-en-us 0.15, grammar `[target, [unk]]`** | **86 / 90** | **0 / 90** | **243 ms** | 41 MB model + 5.8 MB lib |
+| Vosk, free vocabulary | 72 / 90 | — | ~1 s | (same) |
+| Whisper tiny.en q8 (transformers.js, wasm) | far fewer (dog→"Duck", moon→"Amen", book→"Check", bird→"Third") | — | several s per clip | 41 MB model + 14–28 MB runtime |
+
+Chosen: Vosk with the grammar pass, plus a free pass only when the target isn't heard (gives "I heard …" text for coaching and
+the confusion model). In game (fake mic fed the word clip, `?mic=local`): 4/4 tap/hold attempts correct, result ~0.4 s after
+the player stops; model load 3.5–15 s first time (cached after). Chain: server → on-device → browser → type; in the static build
+the browser recogniser (audio to Google/Apple) is used only if on-device can't load.
+
+**Layer check.** Rent: STT engines (Groq, Vosk, Web Speech) behind `use-speech-check.ts` / `on-device-stt.ts`. Build: tap/hold,
+priming, states, the chain. Learn: `spoken` events gain `mode` and `browser` (family only) → learning-run voice-reliability section.
+
+**Not verified here:** a real-microphone run (the pane blocks the mic; the owner's Chrome needs the owner to click Allow and
+speak) — target ≥ 8 / 10 heard, 5 taps + 5 holds.

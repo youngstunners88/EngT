@@ -123,11 +123,12 @@ export function RunSummary({ gameState, announcer, onRestart, onReview, compact 
                   onPointerDown={(e) => {
                     e.preventDefault()
                     announcer.hush()
-                    void speech.start()
+                    speech.press()
                   }}
-                  onPointerUp={speech.stop}
-                  onPointerLeave={speech.stop}
-                  aria-label="Hold to say it"
+                  onPointerUp={speech.release}
+                  onPointerLeave={speech.release}
+                  onPointerCancel={speech.release}
+                  aria-label={speech.status === "listening" ? "Listening: tap to stop" : "Tap or hold to say it"}
                   className={`h-16 w-16 rounded-full border-2 flex items-center justify-center active:scale-95 ${speech.status === "listening" ? "bg-rose-500 border-rose-200 text-white mic-live" : "bg-gradient-to-b from-amber-300 to-orange-500 border-amber-100 text-slate-950 mic-call"}`}
                 >
                   <Mic className="w-7 h-7" />
@@ -135,7 +136,7 @@ export function RunSummary({ gameState, announcer, onRestart, onReview, compact 
                 <button onClick={() => { setAttempts(0); setIdx((i) => i + 1) }} className="h-11 px-3 rounded-full border border-white/20 text-white/70 text-xs active:scale-95">Skip</button>
               </div>
               <div className="mt-2 text-xs text-white/60 h-4">
-                {speech.status === "listening" ? speech.caption || "Listening…" : speech.last?.heard ? `Heard: “${speech.last.heard}”` : "Hold the mic and say it"}
+                {speech.status === "listening" ? speech.caption || "Listening…" : speech.advice ? speech.advice : speech.last?.heard ? `Heard: “${speech.last.heard}”` : "Tap the mic and say it"}
               </div>
               <div className="mt-3 flex justify-center gap-1.5">
                 {review.map((w) => (

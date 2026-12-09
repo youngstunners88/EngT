@@ -12,6 +12,7 @@ import { CoachInsight } from "./coach-insight"
 import { NextPiece, Stat } from "./arena-hud"
 import { EncounterBanner } from "./encounter-banner"
 import { DirectorOverlay } from "./director-overlay"
+import { MicDiagnostics } from "./mic-diagnostics"
 import { BossBar, CourageHearts, Heat, HypeMeter, WordBook } from "./stakes-hud"
 import { BoardCast, LumenPanel } from "./cast/cast-stage"
 import { FxCanvas } from "./fx-canvas"
@@ -96,6 +97,7 @@ export function TetrisGame({ difficulty, onBackToMenu, learner }: TetrisGameProp
 
       {/* Header */}
       <DirectorOverlay g={g} />
+      <MicDiagnostics speech={g.speech} />
       <header className="relative z-10 h-10 shrink-0 flex items-center justify-between">
         <div className="flex items-baseline gap-3">
           <h1 className="text-2xl font-black tracking-tight bg-gradient-to-r from-amber-200 via-yellow-300 to-orange-300 bg-clip-text text-transparent">Word Tower</h1>
@@ -143,6 +145,7 @@ export function TetrisGame({ difficulty, onBackToMenu, learner }: TetrisGameProp
               typedWord={g.typedWord}
               speech={g.speech}
               canSpeak={g.canSpeak}
+              speakBlocked={g.speakBlocked}
               onListen={g.sayTargetWord}
               onTalkStart={g.talkStart}
               onTalkStop={g.talkStop}
@@ -193,7 +196,7 @@ export function TetrisGame({ difficulty, onBackToMenu, learner }: TetrisGameProp
         </aside>
       </main>
 
-      {g.tutorial && <Tutorial announcer={g.announcer} audio={g.audio} onDone={g.finishTutorial} />}
+      {g.tutorial && <Tutorial announcer={g.announcer} audio={g.audio} onDone={g.finishTutorial} onPrimeMic={g.speech.prime} />}
     </div>
   )
 }

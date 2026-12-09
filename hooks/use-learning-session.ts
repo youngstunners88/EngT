@@ -240,7 +240,7 @@ export function useLearningSession(
 
   /** A "Say it!" attempt on the live word: records heard text, latency, hints, and the drill result if it is a drill. */
   const noteSpoken = useCallback(
-    (word: WordData, r: { verdict: "correct" | "close" | "spelled" | "wrong"; heard: string; engine: string; loud: boolean }, attempts: number) => {
+    (word: WordData, r: { verdict: "correct" | "close" | "spelled" | "wrong"; heard: string; engine: string; loud: boolean; mode?: "tap" | "hold"; browser?: string }, attempts: number) => {
       // Silence ("didn't catch that") is not a wrong answer; any heard miss breaks first-try success.
       if ((r.verdict === "close" || r.verdict === "wrong") && r.heard) cleanRef.current = false
       void recordSpoken(word, r.verdict, attempts, r.engine, {
@@ -248,6 +248,8 @@ export function useLearningSession(
         latencyMs: Date.now() - shownAtRef.current,
         loud: r.loud,
         hintsBefore: hintsRef.current,
+        mode: r.mode,
+        browser: r.browser,
       })
       const drill = director.about(word.id)?.drill
       if (drill && drill.target.id === word.id && r.verdict !== "spelled" && (r.heard || r.verdict === "correct")) {

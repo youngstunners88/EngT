@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
+import { MicPrimer } from "@/components/mic-primer"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Sparkles, Brain, Target, ArrowLeft, Play, Lightbulb, RefreshCw, CloudOff } from "lucide-react"
 import { LayerBadge } from "./layer-badge"
@@ -227,8 +228,8 @@ export function LearnerBriefing({
           </CardContent>
         </Card>
 
-        {/* Start button */}
-        <div className="flex justify-center">
+        {/* Start button, with the mic asked for first so the first "Say it!" press is never a permission prompt */}
+        <div className="flex flex-col items-center gap-3">
           <Button
             onClick={onStart}
             size="lg"
@@ -237,6 +238,7 @@ export function LearnerBriefing({
             <Play className="w-5 h-5 mr-2" />
             Begin session
           </Button>
+          <MicPrimer />
         </div>
       </div>
     </div>

@@ -127,13 +127,27 @@ export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn
     [react, session, gameState.targetWord, encounter.attempts, actions],
   )
   const speech = useSpeechCheck(gameState.targetWord.word, onSpeech)
-  const canSpeak = !gameState.gameOver && !isPaused && !countdown.active && !tutorial
+  const canSpeak = !gameState.gameOver && !isPaused && !countdown.active && !tutorial && speech.permission !== "unsupported"
+  /** Why the mic button is disabled right now (shown on the button; a disabled control must say why). */
+  const speakBlocked: string | null = gameState.gameOver
+    ? "Game over"
+    : tutorial
+      ? "After the tutorial"
+      : countdown.active
+        ? "Wait for GO"
+        : isPaused
+          ? "Paused"
+          : speech.permission === "unsupported"
+            ? "No voice here: type it"
+            : null
+  // Tap = listen until you stop talking; hold = until you let go (lib/talk-gesture.ts). Enter works the same way.
+  const { press: speechPress, release: speechRelease } = speech
   const talkStart = useCallback(() => {
     if (!canSpeak) return
     announcer.hush()
-    void speech.start()
-  }, [canSpeak, announcer, speech])
-  const talkStop = useCallback(() => speech.stop(), [speech])
+    speechPress()
+  }, [canSpeak, announcer, speechPress])
+  const talkStop = useCallback(() => speechRelease(), [speechRelease])
 
   // Dev / playtest hook: window.__engtSay("fish") pretends the mic heard it.
   useEffect(() => {
@@ -252,6 +266,7 @@ export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn
     encounter,
     speech,
     canSpeak,
+    speakBlocked,
     talkStart,
     talkStop,
     audio,

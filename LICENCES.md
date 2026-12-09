@@ -14,12 +14,15 @@
 | Mastery medals (bronze / silver / gold) | `public/art/trophies/` | Modelled and rendered headless in Blender 5.2 (`scripts/art/trophies.py`), Cycles | Project's own | — |
 | Word illustration cards | `public/art/words/` | Generated locally with ComfyUI + Stable Diffusion 1.5 (`v1-5-pruned-emaonly`), `scripts/art/word-cards.mjs` | CreativeML OpenRAIL-M (commercial use allowed; use restrictions in the licence's Attachment A — no harmful uses) | — |
 | Recap video template | `recap/` | HyperFrames composition written for this project; music = owner's track; GSAP bundled | Project's own (+ GSAP as below) | — |
+| On-device speech recognition (shipped in the itch build) | `hooks/on-device-stt.ts`, `public/models/vosk-model-small-en-us-0.15.tar.gz` (fetched by `npm run speech-model`, not committed) | [`vosk-browser`](https://github.com/ccoreilly/vosk-browser) 0.0.8 (npm) running [Vosk](https://alphacephei.com/vosk/) / Kaldi in WebAssembly; model `vosk-model-small-en-us-0.15` from [alphacephei.com/vosk/models](https://alphacephei.com/vosk/models) (© 2020 Alpha Cephei Inc) | Apache-2.0 (library and model). Commercial use OK. Audio never leaves the device | "Speech recognition: Vosk (Alpha Cephei, Apache-2.0)" in the itch credits |
 | OCR (runtime, not shipped) | `app/api/wordlist` | Tesseract (local binary) | Apache-2.0 | — |
 | Lexicon (not yet installed) | `data/lexicon/lexicon.json` | Planned: Open English WordNet 2024 via `scripts/build-lexicon.mjs`, after the owner approves the download | CC BY 4.0 | "Definitions: Open English WordNet (CC BY 4.0), en-word.net" — add to the credits when installed |
 | Coach / word suggestions (runtime) | `app/api/coach`, `scripts/propose-words.mjs` | Groq `qwen/qwen3.8-27b`; only play data is sent; suggestions are validated against the lexicon, never shipped as-is | Groq API terms | — |
 | `pixi.js` 8.x | npm | pixijs.com | MIT | — |
 | `gsap` 3.x | npm | gsap.com | GSAP Standard "no charge" licence (commercial use OK) | — |
 | `vitest` (dev only) | npm | vitest.dev | MIT | — |
+
+Evaluated, not adopted (2026-12-09): Whisper tiny.en via transformers.js (`onnx-community/whisper-tiny.en`, Apache-2.0 / MIT) — licence fine, but slower and less accurate on single words (build log).
 
 Not used (licence): Wiktionary etymologies (CC BY-SA would make the data share-alike), so the etymology reveal is not built; Earshot (MIT) is installed in `~/tools/venv-earshot` but the install failed and re-installing pulls code from GitHub (owner to approve).
 
