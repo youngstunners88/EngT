@@ -191,9 +191,26 @@ export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn
     void learner.setFlag("tutorialDone", true)
   }, [learner])
 
-  // Music tension follows the danger line.
+  // Music follows the moment: Fever and boss floors have their own tracks; "Breathe" is the relief track for sound
+  // drills and for ~25 s after Courage is lost (a drill should feel like a gift; a loss gets a breather).
   const { setTense, setMode } = music
-  useEffect(() => setMode(gameState.gameOver ? "normal" : gameState.fever ? "fever" : gameState.boss ? "boss" : "normal"), [gameState.fever, gameState.boss, gameState.gameOver, setMode])
+  const [calmUntil, setCalmUntil] = useState(0)
+  const courageRef = useRef(gameState.courage)
+  useEffect(() => {
+    if (gameState.courage < courageRef.current && !gameState.gameOver) {
+      const until = Date.now() + 25_000
+      setCalmUntil(until)
+      const t = setTimeout(() => setCalmUntil((u) => (u === until ? 0 : u)), 25_000)
+      courageRef.current = gameState.courage
+      return () => clearTimeout(t)
+    }
+    courageRef.current = gameState.courage
+  }, [gameState.courage, gameState.gameOver])
+  const drilling = !!about?.drill
+  useEffect(
+    () => setMode(gameState.gameOver ? "normal" : gameState.fever ? "fever" : gameState.boss ? "boss" : drilling || calmUntil > 0 ? "calm" : "normal"),
+    [gameState.fever, gameState.boss, gameState.gameOver, drilling, calmUntil, setMode],
+  )
   useEffect(() => setTense((gameState.danger || gameState.fever || gameState.boss !== null) && !gameState.gameOver), [gameState.danger, gameState.fever, gameState.boss, gameState.gameOver, setTense])
 
   // Particles for the big moments.

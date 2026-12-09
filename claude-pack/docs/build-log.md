@@ -292,3 +292,14 @@ strong player gets **"find a 4-letter word in any direction"** instead of more p
 celebration. Learning run: **Discovered vocabulary** (→ `data/words/bonus-candidates.json`), **Directions** (share per direction;
 players who never find a diagonal), **Voice reliability** (engine × browser family) — each ends in a proposal. The sim plays
 with bonus words on and reports bonus words / 100 pieces; persona trait `bonusHunter`.
+
+## 2026-12-09 — Phase 4: three new songs
+
+Owner confirmed the Suno **paid** plan for "Soft 3.1", "ZULU" and "Breathe" (LICENCES.md). Measured: existing tracks −14.9 /
+−15.7 LUFS, new −15.8 / −13.3 / −14.5. Two-pass loudnorm to −16 (result −16.4 LUFS, true peak ≈ −4.5 dBTP), 128 kbps, tags
+stripped → `track-8` (3.4 MB), `track-9`, `track-10` (3.5 MB). Originals untouched. Placement is data (`MUSIC` in
+`use-background-music.ts`): ZULU joins the play rotation; "Breathe" is the new `calm` mode (sound drills, and 25 s after a lost
+Courage point; Fever and boss tracks still win); "Soft 3.1" plays on menu / briefing / Progress (`MenuMusic`, starts on the
+first tap when autoplay is blocked; hidden tab = silent). Music now streams (`preload="none"`). Verified in the browser:
+menu → track-8, game → track-0, burnt fuse (Courage −1) → track-10; no 404s. **Not verified:** the songs' fit by ear (I can
+measure loudness, not taste) — owner to listen. Layer: Layer 2 only (no decision needs which track was playing yet).
