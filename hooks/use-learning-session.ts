@@ -198,6 +198,7 @@ export function useLearningSession(
         danger: snap?.danger ?? false,
         fever: snap?.fever ?? false,
         boss: snap?.boss ?? false,
+        ...(h.direction ? { direction: h.direction } : {}),
       })
     }
   }, [gameState.history, difficulty, recordWordCompleted, recordWordMissed, recordEvent])

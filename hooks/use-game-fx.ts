@@ -51,6 +51,16 @@ export interface FxState {
   fly: { key: number; word: string; how: "spoken" | "spelled" | "typed" | "burst" } | null
   /** Which cast member reacts and how (cheer / taunt / hurt …), for the SVG rigs. */
   mood: { key: number; cast: CastKey; mood: CastMood } | null
+  /** A line swept along a word found on the board (cells in spelling order), e.g. a diagonal Word Burst or a bonus word. */
+  sweeps: Sweep[]
+}
+
+export interface Sweep {
+  key: number
+  cells: { row: number; col: number }[]
+  tone: FxTone
+  /** Shown at the end of the line (bonus words). */
+  label?: string
 }
 
 export type CastMood = "cheer" | "taunt" | "hurt" | "defeated" | "talk" | "alarm"
@@ -92,6 +102,7 @@ const PRIORITY: Record<GameEvent["type"], number> = {
   snare: 9,
   defused: 8,
   "word-burst": 7,
+  "sharp-eyes": 6,
   "letter-strike": 7,
   combo: 6,
   gem: 5,
@@ -186,6 +197,7 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
   const [punch, setPunch] = useState<FxState["punch"]>(null)
   const [fly, setFly] = useState<FxState["fly"]>(null)
   const [mood, setMood] = useState<FxState["mood"]>(null)
+  const [sweeps, setSweeps] = useState<Sweep[]>([])
   const lastSeenRef = useRef(gameState.eventSeq)
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([])
   const popKeyRef = useRef(1_000_000)
@@ -213,6 +225,14 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
       announcer.say(cue.lineId, { priority, thenWordId: cue.thenWordId })
     },
     [announcer, later],
+  )
+
+  const sweep = useCallback(
+    (sw: Sweep, ms = 950) => {
+      setSweeps((list) => [...list.slice(-2), sw])
+      later(() => setSweeps((list) => list.filter((x) => x.key !== sw.key)), ms)
+    },
+    [later],
   )
 
   const popup = useCallback(
@@ -385,6 +405,8 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
           ghost(e, e.type === "word-burst" ? "gold" : "cyan")
           boom(e, e.type === "word-burst" ? "gold" : "cyan", 0.6)
           if (e.word) setFly({ key: e.id, word: e.word, how: e.type === "word-burst" ? "burst" : "typed" })
+          // Every Word Burst draws its line; reversed and diagonal ones are the showpiece.
+          if (e.type === "word-burst" && e.cells?.length) sweep({ key: e.id, cells: e.cells.map(({ row, col }) => ({ row, col })), tone: "gold" })
           feel("light", "talk", 6)
           sfx(() => audio.playBurst(e.intensity))
           vibrate([20, 30, 40])
@@ -404,6 +426,12 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
           sfx(() => audio.playRedemption())
           vibrate([30, 60, 30, 60, 120])
           break
+        case "sharp-eyes":
+          // Its own popup: the base burst score pops as usual, this one names the skill.
+          later(() => popup(`Sharp Eyes! +${e.points ?? 0}`, "cyan"), 260)
+          sfx(() => audio.playGem())
+          feel("light", "cheer", 7)
+          break
         case "danger":
           flashTone = flashTone ?? "violet"
           feel("stack", "taunt", 3)
@@ -411,7 +439,7 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
         case "relief":
           break
       }
-      if (e.points && e.type !== "crash") popup(`+${e.points}`, e.type === "redemption" ? "white" : e.type === "combo" ? "violet" : "gold")
+      if (e.points && e.type !== "crash" && e.type !== "sharp-eyes") popup(`+${e.points}`, e.type === "redemption" ? "white" : e.type === "combo" ? "violet" : "gold")
     }
 
     const top = [...fresh].sort((a, b) => PRIORITY[b.type] - PRIORITY[a.type])[0]
@@ -437,7 +465,7 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
       setGhosts(batch)
       later(() => setGhosts((cur) => (cur === batch ? new Map() : cur)), 650)
     }
-  }, [gameState.eventSeq, gameState.events, audio, audioEnabled, later, announce, popup])
+  }, [gameState.eventSeq, gameState.events, audio, audioEnabled, later, announce, popup, sweep])
 
   // ── Milestones read from state: level up, streaks, game over ─────────
   const prevRef = useRef({ level: gameState.level, streak: gameState.streak, over: gameState.gameOver })
@@ -465,7 +493,7 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
     return () => clearInterval(id)
   }, [gameState.danger, isPaused, gameState.gameOver, audioEnabled, audio])
 
-  return { shake, flash, callout, ghosts, beamKey, trail, popups, bursts, punch, fly, mood }
+  return { shake, flash, callout, ghosts, beamKey, trail, popups, bursts, punch, fly, mood, sweeps }
 }
 
 /**

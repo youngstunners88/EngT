@@ -98,6 +98,9 @@ export type LearnerEvent =
       danger: boolean
       fever: boolean
       boss: boolean
+      /** v3.1 · Word Burst only: which way it read (right/down/left/up/diagonals) → which directions each player sees →
+       *  a "look diagonally" coach tip or a seeded diagonal for players who never find one. */
+      direction?: import("@/types/game").WordDirection
     }
   /** v3 · one per run → frustration risk (quits, short runs) and engagement trend. */
   | {

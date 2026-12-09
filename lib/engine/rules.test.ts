@@ -160,4 +160,28 @@ describe("rules", () => {
     expect(s.history[0].how).toBe("burst")
     expect(s.fuse.left).toBe(10)
   })
+
+  it("a reversed Word Burst scores the same base plus Sharp Eyes, and records its direction", () => {
+    let fwd = withBoard(R.initialState(deps()), { 19: "CA........" })
+    fwd = R.lockPiece(dot(fwd, 19, 2, "T"), deps([FISH]))
+    let rev = withBoard(R.initialState(deps()), { 19: ".AC......." })
+    rev = R.lockPiece(dot(rev, 19, 0, "T"), deps([FISH]))
+    const burstF = fwd.events.find((e) => e.type === "word-burst")!
+    const burstR = rev.events.find((e) => e.type === "word-burst")!
+    expect(burstR.points).toBe(burstF.points) // same base in every direction
+    expect(burstR.direction).toBe("left")
+    expect(burstR.cells!.map((c) => c.letter).join("")).toBe("CAT") // spelling order
+    const sharp = rev.events.find((e) => e.type === "sharp-eyes")!
+    expect(sharp.points).toBe(Math.round(burstF.points! * 0.25))
+    expect(fwd.events.some((e) => e.type === "sharp-eyes")).toBe(false)
+    expect(rev.score - fwd.score).toBe(sharp.points)
+    expect(rev.history[0]).toMatchObject({ how: "burst", direction: "left" })
+  })
+
+  it("a diagonal Word Burst fires too", () => {
+    let s = withBoard(R.initialState(deps()), { 17: "C.........", 18: ".A........" })
+    s = R.lockPiece(dot(s, 19, 2, "T"), deps([FISH]))
+    expect(s.events.find((e) => e.type === "word-burst")?.direction).toBe("down-right")
+    expect(s.events.some((e) => e.type === "sharp-eyes")).toBe(true)
+  })
 })

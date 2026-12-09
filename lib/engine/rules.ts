@@ -4,7 +4,7 @@
  * Layer 2 (engine). Randomness and word choice are injected (`Deps`) so tests can drive every branch.
  * `hooks/use-game-state.ts` owns only the timers and React state around these.
  */
-import type { BoardCell, GameEvent, GameState, Piece, WordData, WordHow } from "@/types/game"
+import type { BoardCell, GameEvent, GameState, Piece, WordData, WordDirection, WordHow } from "@/types/game"
 import { TETRIS_PIECES } from "@/data/pieces"
 import { WORD_LISTS } from "@/data/words"
 import {
@@ -15,7 +15,8 @@ import {
   REDEMPTION_ROWS,
   bottomRowCells,
   decoratePiece,
-  findWordOnBoard,
+  findWordMatch,
+  isSharpEyes,
   gemsAmong,
   gemsInRows,
   isDanger,
@@ -32,6 +33,7 @@ import {
   MAX_COURAGE,
   SPOKEN_STREAK_FOR_COURAGE,
   VOICE_BLAST_POINTS,
+  SHARP_EYES_MULT,
   addHype,
   fuseFor,
   fuseWarnAt,
@@ -244,7 +246,7 @@ function damageBoss(s: Pick<GameState, "boss">, amount: number, board: Board, ev
  * A word was resolved. `cells` leave the board; gems pay out; a word in danger also brings the light (redemption);
  * then streak, hype, courage, boss damage, history and the next encounter.
  */
-function resolveWord(s: GameState, board: Board, cells: Pos[], how: Exclude<WordHow, "missed">, deps: Deps, opts: { loud?: boolean } = {}) {
+function resolveWord(s: GameState, board: Board, cells: Pos[], how: Exclude<WordHow, "missed">, deps: Deps, opts: { loud?: boolean; direction?: WordDirection } = {}) {
   const now = (deps.now ?? Date.now)()
   const events: NewEvent[] = []
   const target = s.targetWord
@@ -265,7 +267,14 @@ function resolveWord(s: GameState, board: Board, cells: Pos[], how: Exclude<Word
     word: target.word,
     wordId: target.id,
     freezeMs: spoken ? HIT_STOP_MS.voice : undefined,
+    direction: opts.direction,
   })
+  // Sharp Eyes: the word was found reading backwards or diagonally.
+  if (how === "burst" && opts.direction && isSharpEyes(opts.direction)) {
+    const bonus = Math.round(base * (SHARP_EYES_MULT - 1))
+    points += bonus
+    events.push({ type: "sharp-eyes", intensity: 0.8, points: bonus * mult, direction: opts.direction, word: target.word, wordId: target.id, cells: snapshot(board, cells) })
+  }
   const gems = gemsAmong(board, cells)
   let next = removeCellsWithGravity(board, cells)
 
@@ -344,7 +353,7 @@ function resolveWord(s: GameState, board: Board, cells: Pos[], how: Exclude<Word
     courage,
     lastBossFloor,
     realm,
-    history: [...s.history, { seq: s.wordSeq, wordId: target.id, word: target.word, how, at: now }],
+    history: [...s.history, { seq: s.wordSeq, wordId: target.id, word: target.word, how, at: now, ...(opts.direction ? { direction: opts.direction } : {}) }],
     completedWords: [...s.completedWords, { word: target.word, positions: cells, direction: [0, 0], timestamp: now }],
     showWordAnimation: true,
   }
@@ -487,10 +496,11 @@ export function lockPiece(s: GameState, deps: Deps): GameState {
   }
 
   // Word Burst: spelled on the board.
-  const burst = findWordOnBoard(board, s.targetWord.word)
-  if (burst) {
+  const match = findWordMatch(board, s.targetWord.word)
+  if (match) {
+    const burst = match.cells
     const withEv = { ...state, ...withEvents(s, events) }
-    const r = resolveWord(withEv, board, burst, "burst", deps)
+    const r = resolveWord(withEv, board, burst, "burst", deps, { direction: match.direction })
     const st = r.state
     return { ...st, combo: st.combo + (full.length > 0 ? 0 : 1), completedWords: st.completedWords.map((w, i, all) => (i === all.length - 1 ? { ...w, positions: burst } : w)) }
   }

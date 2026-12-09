@@ -229,3 +229,32 @@ priming, states, the chain. Learn: `spoken` events gain `mode` and `browser` (fa
 
 **Not verified here:** a real-microphone run (the pane blocks the mic; the owner's Chrome needs the owner to click Allow and
 speak) — target ≥ 8 / 10 heard, 5 taps + 5 holds.
+
+## 2026-12-09 — Phase 2: the target word in any direction + a gentler "harder" ladder
+
+**Change.** `findWordMatch` (`lib/engine/hazards.ts`) reads the target in all 8 directions and returns the cells in spelling
+order plus the `direction`. Preference: normal reading (→, ↓) over reversed (←, ↑) over diagonals; within a kind, nearest the
+bottom; a palindrome bursts once. Same base Word Burst score in every direction; reversed/diagonal finds add **Sharp Eyes**
+(`SHARP_EYES_MULT` = ×1.25 in `adventure.ts`, owner-tunable) as its own `sharp-eyes` event and popup. Every Word Burst draws a
+line along its cells (`WordSweep` in `game-board.tsx`, reduced-motion = a still line that fades). `direction` is recorded on
+the history entry, the `resolved` learner event (`how: "board"`) and the sim's telemetry. Dev hook `window.__engtBoard(rows,
+letter, col)` stages a board for playtests. Existing test changed on purpose: `findWordOnBoard(b, "tac")` used to be `null`;
+it now reads CAT right→left (the owner's ask). Tests: one board per direction, palindrome, preference order (3 cases), runs off
+the edge, diagonal wrap, Sharp Eyes scoring and direction in `rules.test.ts`.
+
+**Director (acting on the 2026-12-06 sim findings).** Harder ladder: take help away first, then at most **two** pressure knobs
+above neutral (`MAX_PRESSURE_KNOBS`), one step each (harder words, then fuse −1, then snares); no new pressure and no fuse
+tightening for `DRILL_CALM` = 6 encounters after a drill; a reversal of direction waits 2× the cooldown (the average learner
+see-sawed once bursts could read 8 ways). Sim report now has a **robustness table (mean over 20 seeds)** because the one-seed
+table swung ±10 points on unrelated rule changes (board finds are ~2 % of resolutions; 8 directions added ~6 per 1,000).
+
+| 20-seed means, director on | before (feat/layer3) | after | |
+|---|---|---|---|
+| TH→S speaker: frustration / timeouts | 13 % / 13.9 | **7 % / 11.4** | drill no longer tightens the fuse |
+| advanced: frustration / timeouts | 8 % / 9.8 | **1 % / 3.0** | gentler ladder |
+| average learner: frustration / timeouts / flip-flops | 24 % / 22.1 / 3.0 | 26 % / 22.1 / **2.5** | +2 pts frustration is within seed noise; timeouts identical |
+| slow typer: frustration | 12 % | 12 % | unchanged |
+| quitter: frustration / rage quits | 45 % / 5.3 | 44 % / 5.4 | unchanged |
+
+**Layer check.** Rent: nothing. Build: 8-direction Word Burst, Sharp Eyes, the sweep. Learn: `resolved.direction` → the
+learning-run directions section (Phase 3) can say who never finds reversed or diagonal words.

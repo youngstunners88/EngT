@@ -15,6 +15,8 @@ export const BOSS_EVERY = 3
 export const BOSS_DAMAGE = { voice: 34, word: 12, lines: 5 } as const
 export const SPOKEN_STREAK_FOR_COURAGE = 5
 export const VOICE_BLAST_POINTS = 800
+/** Word Burst read backwards or diagonally: the base burst score × this ("Sharp Eyes"; owner-tunable). */
+export const SHARP_EYES_MULT = 1.25
 export const GLOOM_SURGE_ROWS = 2
 export const HIT_STOP_MS = { voice: 90, quake: 70, boss: 120 } as const
 

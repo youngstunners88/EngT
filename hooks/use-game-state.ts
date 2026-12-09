@@ -218,6 +218,21 @@ export function useGameState(difficulty: R.Difficulty, options: UseGameStateOpti
     return () => clearTimeout(t)
   }, [gameState.showWordAnimation, update])
 
+  // Dev / playtest only: stage a board. window.__engtBoard({ 19: "CA........" }, "T") puts those letters on the board and
+  // makes the falling piece a single "T" block above column `col` (default: first empty column of the bottom row).
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production") return
+    const w = window as unknown as { __engtBoard?: (rows: Record<number, string>, letter?: string, col?: number) => void }
+    w.__engtBoard = (rows, letter = "Q", col) =>
+      update((s) => {
+        const board = R.emptyBoard()
+        for (const [r, text] of Object.entries(rows)) text.split("").forEach((ch, c) => ch !== "." && (board[+r][c] = { letter: ch, color: "bg-sky-500" }))
+        const c = col ?? Math.max(0, board[19].findIndex((x) => x === null))
+        return { ...s, board, currentPiece: { row: 0, col: c, color: "bg-amber-400", size: 1, blocks: [{ row: 0, col: 0, letter }] } }
+      })
+    return () => void delete w.__engtBoard
+  }, [update])
+
   return {
     gameState,
     actions: {

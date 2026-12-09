@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { DEFAULT_BOUNDS, adjustKnobs, chooseWord, directEncounter, flowFit, initialDirector } from "./adaptation"
+import { DEFAULT_BOUNDS, adjustKnobs, chooseWord, directEncounter, flowFit, initialDirector, pressureKnobs, MAX_PRESSURE_KNOBS } from "./adaptation"
 import { buildModel, emptyModel, type LearnerModel, type ModelContext } from "./learner-model"
 import { WORD_LISTS } from "@/data/words"
 import type { LearnerEvent, LearnerProfile } from "@/types/learner"
@@ -23,14 +23,33 @@ describe("director", () => {
   it("never leaves its bounds however long it pushes", () => {
     let st = initialDirector()
     for (let i = 0; i < 100; i++) st = adjustKnobs(st, withFirstTry(1)).state
-    expect(st.tune.fuseDelta).toBe(DEFAULT_BOUNDS.fuseDelta[0])
-    expect(st.tune.snareMult).toBeLessThanOrEqual(DEFAULT_BOUNDS.snareMult[1])
-    expect(st.tune.gravityScale).toBeLessThanOrEqual(DEFAULT_BOUNDS.gravityScale[1])
-    expect(st.tune.tierShift).toBe(DEFAULT_BOUNDS.tierShift[1])
+    // Gentler harder ladder (2026-12-09): at most two pressure knobs above neutral, one step each.
+    expect(pressureKnobs(st.tune)).toBe(MAX_PRESSURE_KNOBS)
+    expect(st.tune.tierShift).toBe(1)
+    expect(st.tune.fuseDelta).toBe(-1)
+    expect(st.tune.snareMult).toBe(1)
+    expect(st.tune.gravityScale).toBe(1)
     for (let i = 0; i < 100; i++) st = adjustKnobs(st, withFirstTry(0)).state
     expect(st.tune.fuseDelta).toBe(DEFAULT_BOUNDS.fuseDelta[1])
     expect(st.tune.tierShift).toBe(DEFAULT_BOUNDS.tierShift[0])
     expect(st.tune.gravityScale).toBeGreaterThanOrEqual(DEFAULT_BOUNDS.gravityScale[0])
+  })
+  it("never tightens the fuse during a drill", () => {
+    let st = { ...initialDirector(), sinceDrill: 0 }
+    for (let i = 0; i < 40; i++) st = adjustKnobs({ ...st, sinceDrill: 0 }, withFirstTry(1)).state
+    expect(st.tune.fuseDelta).toBe(0)
+    expect(st.tune.tierShift).toBe(1)
+  })
+  it("a reversal waits twice the cooldown", () => {
+    let st = initialDirector()
+    st = adjustKnobs(st, withFirstTry(1)).state // harder
+    expect(st.lastDir).toBe(1)
+    for (let i = 0; i < DEFAULT_BOUNDS.cooldown * 2; i++) {
+      const r = adjustKnobs(st, withFirstTry(0))
+      expect(r.reason).toBeNull()
+      st = r.state
+    }
+    expect(adjustKnobs(st, withFirstTry(0)).state.lastDir).toBe(-1)
   })
   it("inside the 75–85% band nothing moves", () => {
     expect(adjustKnobs(initialDirector(), withFirstTry(0.8, 10)).reason).toBeNull()

@@ -48,7 +48,8 @@ export type GameEventType =
   | "lines" // full rows cleared (count 4 = quake)
   | "gem" // gem cells were cleared
   | "snare" // a snare landed and the floor rose
-  | "word-burst" // target spelled on the board, those cells burst
+  | "word-burst" // target spelled on the board, those cells burst (direction = which way it read)
+  | "sharp-eyes" // the burst read backwards or diagonally: a small bonus of its own
   | "letter-strike" // target typed, matching cells struck
   | "redemption" // word completed while in danger: the light wipes the bottom rows
   | "danger" // stack crossed the danger line
@@ -87,7 +88,12 @@ export interface GameEvent {
   brokeStreak?: boolean
   /** Engine-requested hit-stop for this event, in ms (the fx layer may punch the camera for as long). */
   freezeMs?: number
+  /** Word Burst / Sharp Eyes / bonus word: which way the word reads; `cells` are then in spelling order. */
+  direction?: WordDirection
 }
+
+/** Which way a word reads on the board (Word Burst and bonus words): 8 directions. */
+export type WordDirection = "right" | "down" | "left" | "up" | "down-right" | "up-left" | "down-left" | "up-right"
 
 /** How a word encounter ended. */
 export type WordHow = "spoken" | "spelled" | "typed" | "burst" | "missed"
@@ -98,6 +104,8 @@ export interface WordOutcome {
   word: string
   how: WordHow
   at: number
+  /** Word Burst only: which way it read. */
+  direction?: WordDirection
 }
 
 export interface BossState {

@@ -25,6 +25,23 @@ const pct = (x: number) => `${Math.round(x * 100)}%`
 const frustration = (r: SimResult) => r.sessions.reduce((a, s) => a + s.frustration, 0) / r.sessions.length
 const get = (id: string) => results.get(id)!
 
+const ROBUST_SEEDS = 20
+/** Means over several seeds for one persona, director on and off. */
+function robust(p: (typeof PERSONAS)[number]) {
+  const agg = (director: boolean) => {
+    const runs = Array.from({ length: ROBUST_SEEDS }, (_, k) => runPersona({ ...p, seed: p.seed + 1000 * (k + 1) }, { director, sessions: SESSIONS }))
+    const mean = (f: (r: SimResult) => number) => runs.reduce((a, r) => a + f(r), 0) / runs.length
+    return {
+      firstTry: mean((r) => rate(r)),
+      timeouts: mean((r) => r.sessions.reduce((a, s) => a + s.timeouts, 0)),
+      quits: mean((r) => r.sessions.filter((s) => s.rageQuit).length),
+      flips: mean((r) => reversals(r)),
+      frustration: mean((r) => frustration(r)),
+    }
+  }
+  return { on: agg(true), off: agg(false) }
+}
+
 /** Flip-flops: three consecutive knob changes that go A → B → A (easier, harder, easier). The oscillation measure. */
 const reversals = (r: SimResult) => {
   const dirs = r.sessions.flatMap((s) => s.knobChanges.map((k) => k.dir))
@@ -106,6 +123,38 @@ afterAll(() => {
         `${on.sessions.filter((s) => s.rageQuit).length} / ${off.sessions.filter((s) => s.rageQuit).length} | ${sum(on, "drills")} | ` +
         `${on.detectedAt ?? "—"} | fuse ${t.fuseDelta >= 0 ? "+" : ""}${t.fuseDelta}, words ${t.tierShift < 0 ? "easier" : t.tierShift > 0 ? "harder" : "own tier"}, snares ×${t.snareMult}, gravity ×${t.gravityScale}; ${reversals(on)} flip-flops | ` +
         `${pct(frustration(on))} / ${pct(frustration(off))} |`,
+    )
+  }
+  // Robustness: one seed per persona is noisy (small rule changes reshuffle every random draw). The same personas over
+  // ROBUST_SEEDS seeds, means only — this is the table to judge a tuning change by.
+  lines.push(
+    "",
+    `**Robustness: mean over ${ROBUST_SEEDS} seeds** (judge tuning changes here; the table above is one seed).`,
+    "",
+    "| Persona | First-try on / off | Timeouts on / off | Rage quits on / off | Flip-flops (director) | Mean frustration on / off |",
+    "|---|---|---|---|---|---|",
+  )
+  for (const p of PERSONAS) {
+    const r = robust(p)
+    lines.push(
+      `| ${p.label} | ${pct(r.on.firstTry)} / ${pct(r.off.firstTry)} | ${r.on.timeouts.toFixed(1)} / ${r.off.timeouts.toFixed(1)} | ${r.on.quits.toFixed(1)} / ${r.off.quits.toFixed(1)} | ` +
+        `${r.on.flips.toFixed(1)} | ${pct(r.on.frustration)} / ${pct(r.off.frustration)} |`,
+    )
+  }
+  // Robustness: one seed per persona is noisy (small rule changes reshuffle every random draw). The same personas over
+  // ROBUST_SEEDS seeds, means only — this is the table to judge a tuning change by.
+  lines.push(
+    "",
+    `**Robustness: mean over ${ROBUST_SEEDS} seeds** (judge tuning changes here; the table above is one seed).`,
+    "",
+    "| Persona | First-try on / off | Timeouts on / off | Rage quits on / off | Flip-flops (director) | Mean frustration on / off |",
+    "|---|---|---|---|---|---|",
+  )
+  for (const p of PERSONAS) {
+    const r = robust(p)
+    lines.push(
+      `| ${p.label} | ${pct(r.on.firstTry)} / ${pct(r.off.firstTry)} | ${r.on.timeouts.toFixed(1)} / ${r.off.timeouts.toFixed(1)} | ${r.on.quits.toFixed(1)} / ${r.off.quits.toFixed(1)} | ` +
+        `${r.on.flips.toFixed(1)} | ${pct(r.on.frustration)} / ${pct(r.off.frustration)} |`,
     )
   }
   const rows = [...results.values()].flatMap(({ on, off }) => [on, off].flatMap((r) => r.events.map((event) => ({ learner: `${r.persona.id}-${r.director ? "on" : "off"}`, event }))))

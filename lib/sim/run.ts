@@ -242,6 +242,7 @@ export function runPersona(persona: Persona, opts: { director: boolean; sessions
           type: "resolved", at: clock, wordId: w.id, word: w.word,
           how: h.how === "spoken" ? "voice" : h.how === "spelled" ? "spell-cast" : h.how === "typed" ? "typed" : h.how === "burst" ? "board" : "timeout",
           firstTry, latencyMs, fuseLeft: h.how === "missed" ? 0 : s.fuse.left, fuseTotal: s.fuse.total, danger: s.danger, fever: s.fever, boss: s.boss !== null,
+          ...(h.direction ? { direction: h.direction } : {}),
         })
       }
       historySeen = s.history.length
