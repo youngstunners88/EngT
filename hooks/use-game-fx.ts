@@ -11,7 +11,8 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { GameEvent, GameState } from "@/types/game"
 import type { AudioFunctions } from "@/hooks/use-audio"
-import { type AnnouncerApi, type CastKey, lineById, linesWithPrefix, speakerName } from "@/hooks/use-announcer"
+import { type AnnouncerApi, type CastKey, lineById, linesWithPrefix, speakerName, speakWordText } from "@/hooks/use-announcer"
+import { catalogByText } from "@/lib/word-catalog"
 
 export type FxTone = "gold" | "red" | "white" | "cyan" | "violet"
 
@@ -103,6 +104,8 @@ const PRIORITY: Record<GameEvent["type"], number> = {
   defused: 8,
   "word-burst": 7,
   "sharp-eyes": 6,
+  "bonus-word": 5,
+  "bonus-again": 0,
   "letter-strike": 7,
   combo: 6,
   gem: 5,
@@ -426,6 +429,23 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
           sfx(() => audio.playRedemption())
           vibrate([30, 60, 30, 60, 120])
           break
+        case "bonus-word": {
+          // A real word the player found on their own: its line, its name, its sound. Never the callout (the target owns it).
+          const w = (e.word ?? "").toUpperCase()
+          if (e.cells?.length) sweep({ key: e.id, cells: e.cells.map(({ row, col }) => ({ row, col })), tone: "violet", label: w }, 1400)
+          const known = e.word ? catalogByText(e.word) : undefined
+          popup(`${w}! +${e.points ?? 0}`, "violet")
+          if (known?.definition) later(() => popup(known.definition.length > 34 ? known.definition.slice(0, 33) + "…" : known.definition, "white"), 200)
+          sfx(() => audio.playGem())
+          // Spoken only when nobody else is talking: bonus words are frequent (~1 per 4 pieces) and never talk over Lumen.
+          if (e.word && announcer.enabled && !announcer.speaking) later(() => (known ? announcer.sayWord(known.id, 5) : speakWordText(e.word!)), 250)
+          feel("light", "cheer", 6)
+          break
+        }
+        case "bonus-again":
+          if (e.cells?.length) sweep({ key: e.id, cells: e.cells.map(({ row, col }) => ({ row, col })), tone: "white" }, 700)
+          popup(`${(e.word ?? "").toUpperCase()} again!`, "white")
+          break
         case "sharp-eyes":
           // Its own popup: the base burst score pops as usual, this one names the skill.
           later(() => popup(`Sharp Eyes! +${e.points ?? 0}`, "cyan"), 260)
@@ -439,7 +459,7 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
         case "relief":
           break
       }
-      if (e.points && e.type !== "crash" && e.type !== "sharp-eyes") popup(`+${e.points}`, e.type === "redemption" ? "white" : e.type === "combo" ? "violet" : "gold")
+      if (e.points && e.type !== "crash" && e.type !== "sharp-eyes" && e.type !== "bonus-word") popup(`+${e.points}`, e.type === "redemption" ? "white" : e.type === "combo" ? "violet" : "gold")
     }
 
     const top = [...fresh].sort((a, b) => PRIORITY[b.type] - PRIORITY[a.type])[0]
@@ -465,7 +485,7 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
       setGhosts(batch)
       later(() => setGhosts((cur) => (cur === batch ? new Map() : cur)), 650)
     }
-  }, [gameState.eventSeq, gameState.events, audio, audioEnabled, later, announce, popup, sweep])
+  }, [gameState.eventSeq, gameState.events, audio, audioEnabled, later, announce, popup, sweep, announcer])
 
   // ── Milestones read from state: level up, streaks, game over ─────────
   const prevRef = useRef({ level: gameState.level, streak: gameState.streak, over: gameState.gameOver })

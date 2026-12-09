@@ -12,23 +12,14 @@
 
 **Robustness: mean over 20 seeds** (judge tuning changes here; the table above is one seed).
 
-| Persona | First-try on / off | Timeouts on / off | Rage quits on / off | Flip-flops (director) | Mean frustration on / off |
-|---|---|---|---|---|---|
-| TH→S speaker | 80% / 76% | 11.4 / 17.1 | 0.0 / 0.0 | 3.3 | 7% / 9% |
-| slow typer, fast speaker | 76% / 65% | 14.1 / 24.6 | 0.0 / 0.0 | 2.8 | 12% / 26% |
-| gives up after 2 surges | 61% / 51% | 25.3 / 22.6 | 5.4 / 6.3 | 1.8 | 44% / 64% |
-| advanced, bored at easy | 95% / 97% | 3.0 / 1.1 | 0.0 / 0.0 | 0.3 | 1% / 0% |
-| average learner | 73% / 64% | 22.1 / 29.4 | 0.0 / 0.0 | 2.5 | 26% / 37% |
-
-**Robustness: mean over 20 seeds** (judge tuning changes here; the table above is one seed).
-
-| Persona | First-try on / off | Timeouts on / off | Rage quits on / off | Flip-flops (director) | Mean frustration on / off |
-|---|---|---|---|---|---|
-| TH→S speaker | 80% / 76% | 11.4 / 17.1 | 0.0 / 0.0 | 3.3 | 7% / 9% |
-| slow typer, fast speaker | 76% / 65% | 14.1 / 24.6 | 0.0 / 0.0 | 2.8 | 12% / 26% |
-| gives up after 2 surges | 61% / 51% | 25.3 / 22.6 | 5.4 / 6.3 | 1.8 | 44% / 64% |
-| advanced, bored at easy | 95% / 97% | 3.0 / 1.1 | 0.0 / 0.0 | 0.3 | 1% / 0% |
-| average learner | 73% / 64% | 22.1 / 29.4 | 0.0 / 0.0 | 2.5 | 26% / 37% |
+| Persona | First-try on / off | Timeouts on / off | Rage quits on / off | Flip-flops (director) | Mean frustration on / off | Bonus words / 100 pieces |
+|---|---|---|---|---|---|---|
+| TH→S speaker | 80% / 76% | 11.4 / 17.1 | 0.0 / 0.0 | 3.3 | 7% / 9% | 21.3 |
+| slow typer, fast speaker | 76% / 65% | 14.1 / 24.6 | 0.0 / 0.0 | 2.7 | 13% / 26% | 28.7 |
+| gives up after 2 surges | 61% / 51% | 25.3 / 22.6 | 5.4 / 6.3 | 1.8 | 44% / 64% | 28.4 |
+| advanced, bored at easy | 95% / 97% | 3.0 / 1.1 | 0.0 / 0.0 | 0.2 | 1% / 0% | 20.3 |
+| average learner | 73% / 64% | 22.1 / 29.4 | 0.0 / 0.0 | 2.5 | 26% / 37% | 27.7 |
+| average learner + bonus hunter | 74% / 67% | 12.8 / 17.1 | 0.0 / 0.0 | 2.8 | 16% / 22% | 68.9 |
 
 Recalibrated 31 words; Spearman ρ vs hidden truth = 0.86.
 

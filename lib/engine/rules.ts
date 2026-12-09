@@ -41,6 +41,7 @@ import {
   junkCells,
   voiceBlastCells,
 } from "./adventure"
+import { BONUS_PER_LOCK, bonusPoints, scanBonusWords } from "./bonus-words"
 
 export type Difficulty = "easy" | "medium" | "hard"
 type NewEvent = Omit<GameEvent, "id">
@@ -55,6 +56,11 @@ export interface Deps {
    * fuseDelta: pieces added to each fuse; snareMult: scales the snare chance. Absent = neutral.
    */
   tune?: () => { fuseDelta: number; snareMult: number }
+  /**
+   * Bonus words: is this a real, child-safe English word? Injected by the bridge (lazy-loaded dictionary, already
+   * blocklist-filtered). Absent = the feature is off. The engine never imports the dictionary.
+   */
+  isBonusWord?: (word: string) => boolean
 }
 
 /** Fuse for a new encounter, with the director's offset (never below 3 pieces). */
@@ -188,6 +194,7 @@ export function initialState(deps: Deps): GameState {
     realm: 0,
     spokenStreak: 0,
     history: [],
+    bonusFinds: [],
     comeback: null,
     endReason: null,
     fevers: 0,
@@ -409,10 +416,45 @@ export function lockPiece(s: GameState, deps: Deps): GameState {
     }
   }
 
+  // Bonus words: real words through the new cells (not the target), scored once per run, cells stay on the board.
+  let bonusGained = 0
+  let hype = s.hype
+  let feverFromBonus = false
+  const bonusFinds = [...s.bonusFinds]
+  if (deps.isBonusWord) {
+    const newCells = piece.blocks.map((b) => ({ row: b.row + piece.row, col: b.col + piece.col })).filter((p) => p.row >= 0 && p.row < ROWS && p.col >= 0 && p.col < COLS)
+    const target = s.targetWord.word.toLowerCase()
+    const matches = scanBonusWords(board, newCells, deps.isBonusWord, { exclude: new Set([target]) })
+    let scored = 0
+    let acknowledged = false
+    for (const m of matches) {
+      const repeat = bonusFinds.some((f) => f.word === m.word && !f.repeat)
+      if (repeat) {
+        if (acknowledged) continue
+        acknowledged = true
+        bonusFinds.push({ word: m.word, direction: m.direction, level: s.level, at: now, repeat: true })
+        events.push({ type: "bonus-again", intensity: 0.3, word: m.word, direction: m.direction, cells: snapshot(board, m.cells) })
+        continue
+      }
+      if (scored >= BONUS_PER_LOCK) break
+      scored++
+      const pts = bonusPoints(m.word, s.level)
+      bonusGained += pts
+      bonusFinds.push({ word: m.word, direction: m.direction, level: s.level, at: now, repeat: false })
+      events.push({ type: "bonus-word", intensity: 0.6, word: m.word, direction: m.direction, cells: snapshot(board, m.cells), count: m.word.length, points: pts * mult })
+      const h = addHype(hype, HYPE.bonus, s.fever || feverFromBonus)
+      hype = h.hype
+      if (h.fever) {
+        feverFromBonus = true
+        events.push({ type: "fever-start", intensity: 1 })
+      }
+    }
+  }
+
   // Lines.
   const full: number[] = []
   for (let r = 0; r < ROWS; r++) if (board[r].every((c) => c !== null)) full.push(r)
-  let gained = full.length * 100 * s.level
+  let gained = full.length * 100 * s.level + bonusGained
   if (full.length > 0) {
     const lineGems = gemsInRows(board, full)
     const cells = full.flatMap((r) => board[r].map((_, c) => ({ row: r, col: c })))
@@ -478,6 +520,10 @@ export function lockPiece(s: GameState, deps: Deps): GameState {
     ...s,
     board,
     currentPiece: null,
+    bonusFinds,
+    hype,
+    fever: s.fever || feverFromBonus,
+    fevers: s.fevers + (feverFromBonus ? 1 : 0),
     score: s.score + gained * mult,
     lines,
     level: levelFor(lines, s.wordsCompleted),

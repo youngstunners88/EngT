@@ -93,7 +93,7 @@ export function TetrisGame({ difficulty, onBackToMenu, learner }: TetrisGameProp
   return (
     <div className={`h-dvh w-full overflow-hidden relative flex flex-col p-3 xl:p-4 gap-3 realm-bg-${gameState.realm % 4}${gameState.fever ? " arena-fever" : ""}${gameState.boss ? " arena-boss" : ""}`}>
       <EvolvingBackground />
-      <FxCanvas fx={g.fx} paused={g.isPaused} fever={gameState.fever} mastered={g.mastered} />
+      <FxCanvas fx={g.fx} paused={g.isPaused} fever={gameState.fever} mastered={g.challengeDone && (!g.mastered || g.challengeDone.key > g.mastered.key) ? g.challengeDone : g.mastered} />
 
       {/* Header */}
       <DirectorOverlay g={g} />
@@ -146,6 +146,7 @@ export function TetrisGame({ difficulty, onBackToMenu, learner }: TetrisGameProp
               speech={g.speech}
               canSpeak={g.canSpeak}
               speakBlocked={g.speakBlocked}
+              challenge={g.director.challenge?.text}
               onListen={g.sayTargetWord}
               onTalkStart={g.talkStart}
               onTalkStop={g.talkStop}

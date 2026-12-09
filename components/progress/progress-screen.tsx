@@ -50,6 +50,10 @@ export function ProgressScreen({ learner }: { learner: UseLearnerReturn }) {
             <StarIcon className="w-4 h-4 fill-amber-300 text-amber-300" aria-hidden /> {view?.ownedCount ?? 0}
             <span className="sr-only">words owned</span>
           </span>
+          <span className="inline-flex items-center gap-1 text-violet-200" title={view?.bonus.recent.length ? `Words you found on your own: ${view.bonus.recent.join(", ")}` : "Words you found on your own"}>
+            <Sparkles className="w-4 h-4" aria-hidden /> {view?.bonus.count ?? 0}
+            <span className="sr-only">bonus words found</span>
+          </span>
           <span className="inline-flex items-center gap-1 text-orange-200" title={`Best streak: ${view?.streak.best ?? 0} days`}>
             <Flame className="w-4 h-4" aria-hidden /> {view?.streak.current ?? 0}
             <span className="sr-only">day streak</span>

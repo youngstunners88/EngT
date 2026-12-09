@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+import { scanBonusWords } from "@/lib/engine/bonus-words"
 /**
  * Headless simulation (E9): a persona plays the REAL engine (lib/engine/rules.ts) with the REAL learner model
  * (lib/learner-model.ts, lib/mastery.ts) and either the REAL director (lib/adaptation.ts) or the old SM-2 picker
@@ -17,6 +19,9 @@ const PIECE_MS = 1500
 const MAX_ENCOUNTERS = 30
 
 export interface SessionStats {
+  /** Pieces locked and bonus words found (first finds) → bonus words per 100 pieces. */
+  pieces: number
+  bonusWords: number
   encounters: number
   firstTry: number
   timeouts: number
@@ -48,8 +53,22 @@ function newProfile(): LearnerProfile {
   }
 }
 
-/** Greedy placement: try every rotation and column, keep the lowest, flattest, hole-free landing. */
-function place(s: GameState): GameState {
+/** The real game's dictionary (built by `npm run bonus-words`), so the sim plays with bonus words on, like players do. */
+let simDict: Set<string> | null = null
+function simIsBonusWord(w: string): boolean {
+  if (!simDict) {
+    try {
+      simDict = new Set(readFileSync("public/data/bonus-words.txt", "utf8").split("\n").filter(Boolean))
+    } catch {
+      simDict = new Set()
+    }
+  }
+  return simDict.has(w)
+}
+
+/** Greedy placement: try every rotation and column, keep the lowest, flattest, hole-free landing. A bonus hunter also
+ *  values landings that spell a real word. */
+function place(s: GameState, hunter = false): GameState {
   const p0 = s.currentPiece
   if (!p0) return s
   let best: { piece: Piece; score: number } | null = null
@@ -60,12 +79,28 @@ function place(s: GameState): GameState {
       let row = rot.row
       while (R.fits(rot, row + 1, rot.col + dc, s.board)) row++
       const piece = { ...rot, row, col: rot.col + dc }
-      const score = scoreBoard(s.board, piece)
+      let score = scoreBoard(s.board, piece)
+      if (hunter) score -= 4 * bonusWordsAt(s, piece)
       if (!best || score < best.score) best = { piece, score }
     }
     rot = R.rotate(rot, s.board)
   }
   return best ? R.lockPiece({ ...s, currentPiece: best.piece }, depsHolder.deps!) : R.lockPiece(s, depsHolder.deps!)
+}
+
+function bonusWordsAt(s: GameState, piece: Piece): number {
+  const board = s.board.map((row) => [...row])
+  const cells: { row: number; col: number }[] = []
+  for (const b of piece.blocks) {
+    const r = b.row + piece.row
+    const c = b.col + piece.col
+    if (r >= 0) {
+      board[r][c] = { letter: b.letter, color: "x" }
+      cells.push({ row: r, col: c })
+    }
+  }
+  const found = new Set(s.bonusFinds.map((f) => f.word))
+  return scanBonusWords(board, cells, simIsBonusWord, { exclude: new Set([s.targetWord.word]) }).filter((m) => !found.has(m.word)).length
 }
 
 function scoreBoard(board: Board, piece: Piece): number {
@@ -125,6 +160,7 @@ export function runPersona(persona: Persona, opts: { director: boolean; sessions
       rand,
       now: () => clock,
       tune: () => (opts.director ? dstate.tune : NEUTRAL_TUNE),
+      isBonusWord: simIsBonusWord,
       pickWord: (exclude: WordData[]) => {
         if (!opts.director) return selectNextWord(persona.difficulty, profile, exclude.map((w) => w.id), rand, clock)
         const r = directEncounter(dstate, {
@@ -149,7 +185,7 @@ export function runPersona(persona: Persona, opts: { director: boolean; sessions
     let historySeen = 0
     let surges = 0
     let rageQuit = false
-    const stats = { encounters: 0, firstTry: 0, timeouts: 0, drills: 0 }
+    const stats = { encounters: 0, firstTry: 0, timeouts: 0, drills: 0, pieces: 0, bonusWords: 0 }
     // Per-encounter plan.
     let plan = { need: 0, clean: true, mode: "voice" as "voice" | "typed", success: false, attempts: 0 }
     let piecesThisWord = 0
@@ -213,7 +249,14 @@ export function runPersona(persona: Persona, opts: { director: boolean; sessions
       } else {
         s = R.spawn(s, deps)
         if (s.gameOver) break
-        s = place(s)
+        const before = s.bonusFinds.length
+        s = place(s, !!persona.bonusHunter)
+        stats.pieces++
+        for (const f of s.bonusFinds.slice(before)) {
+          if (f.repeat) continue
+          stats.bonusWords++
+          emit({ type: "bonus_word", at: clock, word: f.word, length: f.word.length, direction: f.direction, level: f.level })
+        }
         piecesThisWord++
         clock += PIECE_MS
       }

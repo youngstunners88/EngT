@@ -258,3 +258,37 @@ table swung ±10 points on unrelated rule changes (board finds are ~2 % of resol
 
 **Layer check.** Rent: nothing. Build: 8-direction Word Burst, Sharp Eyes, the sweep. Learn: `resolved.direction` → the
 learning-run directions section (Phase 3) can say who never finds reversed or diagonal words.
+
+## 2026-12-09 — Phase 3: bonus words (real words the player builds that aren't the target)
+
+**Rules (owner: 3+ letters, cells stay).** After each lock, `scanBonusWords` (`lib/engine/bonus-words.ts`, pure) reads every
+row, column and diagonal through the new cells both ways; a dictionary word that uses ≥ 1 new cell and isn't the target is a
+bonus. Longest first, normal reading first; a word wholly inside a longer find on the same line scores once (TENT, not TEN;
+NIT, not also TIN). Max 2 per lock; once per run (a repeat → "again!", no score). Reward: letters × 10 × level, Hype +5 (one
+visible notch; "+1" on a 0–100 meter is invisible), a violet sweep labelled with the word, a popup (+ the definition when the
+game knows the word), the word spoken (its Piper clip if it has one, else an on-device browser voice) only when Lumen is quiet.
+Cells stay, so the target's fuse / Courage / Fever balance is untouched; bonus words never feed the director's first-try
+measure or SM-2/Elo. Building TEN on a NET-target board is a bonus **and**, read backwards, a Word Burst of NET (tested).
+
+**Dictionary (layer 1, rented).** SCOWL 2020.12.07 (licence checked: permissive, notice kept; shipped as
+`bonus-words.LICENCE.txt`). Owner approved the download. Open English WordNet was **not** downloaded (not in the approved list),
+so popups show a definition only for words the game already has. Static file, loaded lazily after play starts.
+**Frequency, measured in the sim before shipping:** SCOWL 10–35 gave **63 bonus words per 100 pieces**, 83 % of them 3 letters
+(tee, err, rue, eon…). Now 3-letter words come from level 10 only and 4-letter from ≤ 20: **20–29 per 100 pieces** (one every
+~4 pieces; a bonus-hunter persona 69). A 4-letter minimum would be ~6 per 100 — owner's call (asked below).
+
+**Content safety.** `data/lexicon/blocklist.txt` (profanity, sexual, slurs, violence, drugs/alcohol/gambling, toilet; `~roots`;
+`@both` blocks reverse readings for the strong sections only — "live" must survive "evil", "stop" must survive "pots").
+Applied at build time and again at run time; the runtime ships **hashes only** (`lib/blocklist.generated.ts`), so the game's JS
+never contains the words. Tests: every entry (and a word for every root), placed in all 8 directions with a dictionary that
+wrongly *contains* them → zero bonus events; the shipped list contains no blocked word; the generated module holds no words.
+
+**Learning loop (layer 3).** `bonus_word { word, length, direction, level }` (each field names its decision, `types/learner.ts`);
+"Words you found" on the run summary; a count on Progress (tooltip lists recent ones). Coach: `bonusWordsFound` (≤ 5, regex +
+server-side blocklist re-check) feeds a memory line ("Last time you found TIN, NET and TEN by yourself"); the rule-based
+briefing moved to `lib/coach-fallback.ts` (the itch build calls it in the browser). New prompt arm **v3** with all five parts
+(Identity, Task, Context, Constraints, Output format), measured by the existing A/B. Director: when the pressure cap is reached a
+strong player gets **"find a 4-letter word in any direction"** instead of more pressure; meeting it replays the gold-word
+celebration. Learning run: **Discovered vocabulary** (→ `data/words/bonus-candidates.json`), **Directions** (share per direction;
+players who never find a diagonal), **Voice reliability** (engine × browser family) — each ends in a proposal. The sim plays
+with bonus words on and reports bonus words / 100 pieces; persona trait `bonusHunter`.

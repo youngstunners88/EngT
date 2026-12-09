@@ -52,6 +52,11 @@ export function useDirector(difficulty: Difficulty, learner: UseLearnerReturn) {
   )
 
   const tune = useCallback((): Tune => stateRef.current.tune, [])
+  /** The bridge clears a met challenge (a long-enough bonus word was found). */
+  const completeChallenge = useCallback(() => {
+    stateRef.current = { ...stateRef.current, challenge: null }
+    bump((n) => n + 1)
+  }, [])
   const reset = useCallback(() => {
     stateRef.current = initialDirector()
   }, [])
@@ -68,8 +73,12 @@ export function useDirector(difficulty: Difficulty, learner: UseLearnerReturn) {
       about: (wordId: string) => byWordRef.current.get(wordId),
       /** Current knobs and the latest reasons (debug overlay, Progress). */
       snapshot: () => stateRef.current,
+      /** The open bonus-word challenge, if any (shown under the word). */
+      challenge: stateRef.current.challenge ?? null,
+      completeChallenge,
     }),
-    [pickWord, tune, reset, style],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pickWord, tune, reset, style, completeChallenge, stateRef.current.challenge],
   )
 }
 
@@ -154,6 +163,7 @@ export function useLearningSession(
     endSession("restart")
     shownSeqRef.current = 0
     historySeenRef.current = 0
+    bonusSeenRef.current = 0
     snapsRef.current.clear()
     director.reset()
     startSession()
@@ -202,6 +212,18 @@ export function useLearningSession(
       })
     }
   }, [gameState.history, difficulty, recordWordCompleted, recordWordMissed, recordEvent])
+
+  // Bonus words found this run (first finds only; repeats are acknowledged in play but not recorded).
+  const bonusSeenRef = useRef(0)
+  useEffect(() => {
+    const fresh = gameState.bonusFinds.slice(bonusSeenRef.current)
+    if (fresh.length === 0) return
+    bonusSeenRef.current = gameState.bonusFinds.length
+    for (const f of fresh) {
+      if (f.repeat) continue
+      void recordEvent({ type: "bonus_word", at: f.at, word: f.word, length: f.word.length, direction: f.direction, level: f.level })
+    }
+  }, [gameState.bonusFinds, recordEvent])
 
   // Stakes while the word is live (fuse, danger, fever, boss), keyed by encounter seq.
   useEffect(() => {

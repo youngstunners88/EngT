@@ -83,7 +83,7 @@ export function MobileTetrisGame({ difficulty, onBackToMenu, learner }: MobileTe
       className={`h-dvh w-full overflow-hidden relative flex flex-col px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] gap-1.5 realm-bg-${gameState.realm % 4}${gameState.fever ? " arena-fever" : ""}${gameState.boss ? " arena-boss" : ""}`}
     >
       <EvolvingBackground />
-      <FxCanvas fx={g.fx} paused={g.isPaused} fever={gameState.fever} mastered={g.mastered} />
+      <FxCanvas fx={g.fx} paused={g.isPaused} fever={gameState.fever} mastered={g.challengeDone && (!g.mastered || g.challengeDone.key > g.mastered.key) ? g.challengeDone : g.mastered} />
 
       <DirectorOverlay g={g} />
       <MicDiagnostics speech={g.speech} />
@@ -132,6 +132,7 @@ export function MobileTetrisGame({ difficulty, onBackToMenu, learner }: MobileTe
           speech={g.speech}
           canSpeak={g.canSpeak}
           speakBlocked={g.speakBlocked}
+          challenge={g.director.challenge?.text}
           onListen={g.sayTargetWord}
           onTalkStart={g.talkStart}
           onTalkStop={g.talkStop}

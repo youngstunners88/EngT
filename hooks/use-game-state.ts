@@ -9,6 +9,7 @@ import { useState, useEffect, useCallback, useRef } from "react"
 import type { GameState, WordData } from "@/types/game"
 import { WORD_LISTS } from "@/data/words"
 import * as R from "@/lib/engine/rules"
+import { isBonusWord, loadBonusDictionary } from "@/lib/bonus-dictionary"
 import { FEVER_MS, FEVER_TIME_SCALE, summonMs } from "@/lib/engine/adventure"
 
 function randomWord(diff: R.Difficulty, exclude: WordData[]): WordData {
@@ -47,10 +48,14 @@ export function useGameState(difficulty: R.Difficulty, options: UseGameStateOpti
     difficulty,
     pickWord: (ex) => pickWordRef.current?.(ex) ?? randomWord(difficulty, ex),
     tune: () => tuneRef.current?.() ?? { fuseDelta: 0, snareMult: 1 },
+    // Bonus words: the lazily-loaded, blocklist-filtered dictionary (false until it has loaded).
+    isBonusWord,
   })
   depsRef.current.difficulty = difficulty
 
   const [gameState, setGameState] = useState<GameState>(() => R.initialState(depsRef.current))
+  // Load the bonus-word dictionary once play has started (it is ~90 KB; never on the menu).
+  useEffect(() => void loadBonusDictionary(), [])
 
   const lastDropRef = useRef(Date.now())
   /** Hit-stop: gravity holds while > 0. */

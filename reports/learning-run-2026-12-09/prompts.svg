@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 114" width="480" height="114" class="s"><style>
+  .bg{fill:#fcfcfb} text{font:12px system-ui,sans-serif;fill:#52514e} .t{fill:#0b0b0b;font-weight:600;font-size:13px}
+  .g{stroke:#e4e3df;stroke-width:1} .band{fill:#f0efec} .s1{fill:#2a78d6} .s2{fill:#eb6834}
+  @media (prefers-color-scheme: dark){.bg{fill:#1a1a19} text{fill:#c3c2b7} .t{fill:#f0efec} .g{stroke:#383835} .band{fill:#2a2a28} .s1{fill:#3987e5} .s2{fill:#d95926}}
+</style><rect class="bg" width="480" height="114"/><text class="t" x="16" y="22">Coach prompt versions: mean change in first-try on focus words</text><line class="g" x1="240" x2="240" y1="44" y2="90"/><text x="240" y="106" text-anchor="middle">0</text><text x="60" y="106">−50 pts</text><text x="420" y="106" text-anchor="end">+50 pts</text><text x="60" y="66">No hook outcomes yet: they appear after briefed sessions.</text></svg>

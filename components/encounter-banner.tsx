@@ -25,13 +25,15 @@ interface Props {
   canSpeak: boolean
   /** Why the mic is disabled right now (a disabled control must say why). */
   speakBlocked?: string | null
+  /** An open director challenge ("find a 4-letter word in any direction"). */
+  challenge?: string | null
   onListen: () => void
   onTalkStart: () => void
   onTalkStop: () => void
   compact?: boolean
 }
 
-export function EncounterBanner({ gameState, encounter, typedWord, speech, canSpeak, speakBlocked = null, onListen, onTalkStart, onTalkStop, compact = false }: Props) {
+export function EncounterBanner({ gameState, encounter, typedWord, speech, canSpeak, speakBlocked = null, challenge = null, onListen, onTalkStart, onTalkStop, compact = false }: Props) {
   const word = gameState.targetWord.word.toUpperCase()
   const lettersRef = useRef<HTMLDivElement>(null)
   const boss = gameState.boss !== null
@@ -155,6 +157,11 @@ export function EncounterBanner({ gameState, encounter, typedWord, speech, canSp
       <p className={`text-center ${coach ? "text-amber-200" : "text-white/70"} ${compact ? "text-[11px] truncate" : "text-sm leading-snug min-h-[2.5em]"}`}>
         {coach ?? gameState.targetWord.definition}
       </p>
+      {challenge && (
+        <p className={`text-center text-violet-200 font-semibold ${compact ? "text-[10px] truncate" : "text-xs mt-1"}`} data-challenge>
+          ✦ {challenge}
+        </p>
+      )}
 
       {/* The mic moment (desktop: in the banner; phone: the mic lives in the touch pad) */}
       {!compact && (

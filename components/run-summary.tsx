@@ -75,6 +75,7 @@ export function RunSummary({ gameState, announcer, onRestart, onReview, compact 
   }, [mode, simulate])
 
   const headline = gameState.endReason === "courage" ? "Courage lost" : "Buried"
+  const found = gameState.bonusFinds.filter((f) => !f.repeat).map((f) => f.word)
 
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 rounded-2xl">
@@ -85,6 +86,13 @@ export function RunSummary({ gameState, announcer, onRestart, onReview, compact 
             <div className="mt-2 text-white/80 text-sm">
               <span className="text-amber-300 font-bold text-lg">{gameState.score.toLocaleString()}</span> points
             </div>
+            {found.length > 0 && (
+              <div className="mt-2 text-[clamp(10px,3.2cqw,13px)] text-violet-200" aria-label="Words you found">
+                <span className="uppercase tracking-wider text-white/45 text-[0.85em]">Words you found </span>
+                <span className="font-bold">{found.slice(0, 6).map((w) => w.toUpperCase()).join(" · ")}</span>
+                {found.length > 6 && <span className="text-white/45"> +{found.length - 6}</span>}
+              </div>
+            )}
             <div className="mt-3 grid grid-cols-3 gap-1.5 text-[clamp(10px,3.2cqw,13px)]">
               <Tile label="Spoken" value={count("spoken") + count("spelled")} tone="text-amber-300" icon={<Mic className="w-3.5 h-3.5" />} />
               <Tile label="Typed / burst" value={count("typed") + count("burst")} tone="text-sky-300" icon={<BookOpen className="w-3.5 h-3.5" />} />

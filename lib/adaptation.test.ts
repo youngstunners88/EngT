@@ -34,11 +34,12 @@ describe("director", () => {
     expect(st.tune.tierShift).toBe(DEFAULT_BOUNDS.tierShift[0])
     expect(st.tune.gravityScale).toBeGreaterThanOrEqual(DEFAULT_BOUNDS.gravityScale[0])
   })
-  it("never tightens the fuse during a drill", () => {
-    let st = { ...initialDirector(), sinceDrill: 0 }
+  it("adds no pressure during a drill (a drill should feel like a gift), but still takes help away", () => {
+    let st = { ...initialDirector(), sinceDrill: 0, tune: { fuseDelta: 1, snareMult: 0.8, gravityScale: 1, tierShift: 0 } }
     for (let i = 0; i < 40; i++) st = adjustKnobs({ ...st, sinceDrill: 0 }, withFirstTry(1)).state
-    expect(st.tune.fuseDelta).toBe(0)
-    expect(st.tune.tierShift).toBe(1)
+    expect(st.tune.snareMult).toBe(1) // help removed
+    expect(st.tune.fuseDelta).toBe(1) // the fuse never tightens in a drill
+    expect(pressureKnobs(st.tune)).toBe(0)
   })
   it("a reversal waits twice the cooldown", () => {
     let st = initialDirector()
@@ -50,6 +51,18 @@ describe("director", () => {
       st = r.state
     }
     expect(adjustKnobs(st, withFirstTry(0)).state.lastDir).toBe(-1)
+  })
+  it("once the pressure cap is reached, a strong player is offered a bonus-word challenge instead (once)", () => {
+    let st = initialDirector()
+    const reasons: string[] = []
+    for (let i = 0; i < 60; i++) {
+      const r = adjustKnobs(st, withFirstTry(1))
+      if (r.reason) reasons.push(r.reason.kind)
+      st = r.state
+    }
+    expect(st.challenge?.minLen).toBe(4)
+    expect(reasons.filter((k) => k === "challenge").length).toBe(1)
+    expect(pressureKnobs(st.tune)).toBe(MAX_PRESSURE_KNOBS)
   })
   it("inside the 75–85% band nothing moves", () => {
     expect(adjustKnobs(initialDirector(), withFirstTry(0.8, 10)).reason).toBeNull()

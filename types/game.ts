@@ -50,6 +50,8 @@ export type GameEventType =
   | "snare" // a snare landed and the floor rose
   | "word-burst" // target spelled on the board, those cells burst (direction = which way it read)
   | "sharp-eyes" // the burst read backwards or diagonally: a small bonus of its own
+  | "bonus-word" // a real word (not the target) built on the board: score, popup, spoken
+  | "bonus-again" // a bonus word already found this run: a small acknowledgement, no score
   | "letter-strike" // target typed, matching cells struck
   | "redemption" // word completed while in danger: the light wipes the bottom rows
   | "danger" // stack crossed the danger line
@@ -95,6 +97,16 @@ export interface GameEvent {
 /** Which way a word reads on the board (Word Burst and bonus words): 8 directions. */
 export type WordDirection = "right" | "down" | "left" | "up" | "down-right" | "up-left" | "down-left" | "up-right"
 
+/** A bonus word the player built (not the target). One entry per find, repeats included. */
+export interface BonusFind {
+  word: string
+  direction: WordDirection
+  level: number
+  at: number
+  /** Already found earlier this run: acknowledged, not scored. */
+  repeat: boolean
+}
+
 /** How a word encounter ended. */
 export type WordHow = "spoken" | "spelled" | "typed" | "burst" | "missed"
 
@@ -128,6 +140,8 @@ export interface GameState {
   streak: number
   learnedWords: WordData[]
   completedWords: CompletedWord[]
+  /** Bonus words found this run (repeats included, flagged). Counted once per run; never touch SM-2 or Elo. */
+  bonusFinds: BonusFind[]
   showWordAnimation: boolean
   /** Recent events (newest last, capped). Consumers track the highest id they have seen. */
   events: GameEvent[]

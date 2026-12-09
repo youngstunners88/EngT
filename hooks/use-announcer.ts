@@ -64,10 +64,16 @@ const WORD_TEXT = new Map<string, string>()
 export function registerWordText(id: string, text: string) {
   WORD_TEXT.set(id, text)
 }
+/** Say a word the game has no clip for (a bonus word) with the browser's own voice, preferring an on-device voice. */
+export function speakWordText(text: string) {
+  speakFallback(text, false, () => undefined)
+}
 function speakFallback(text: string, slow: boolean, done: () => void) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return done()
   const u = new SpeechSynthesisUtterance(text)
   u.lang = "en-GB"
+  const local = window.speechSynthesis.getVoices().find((v) => v.localService && v.lang.startsWith("en"))
+  if (local) u.voice = local
   u.rate = slow ? 0.6 : 0.9
   u.onend = u.onerror = () => done()
   window.speechSynthesis.speak(u)

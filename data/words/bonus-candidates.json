@@ -1,0 +1,56 @@
+{
+  "note": "Bonus words several players built on their own (learning run). A PROPOSAL: run `npm run words:propose` to validate and queue for owner approval.",
+  "generatedAt": "2026-12-09T08:59:13.783Z",
+  "words": [
+    {
+      "word": "thou",
+      "learners": 3,
+      "finds": 4
+    },
+    {
+      "word": "late",
+      "learners": 3,
+      "finds": 3
+    },
+    {
+      "word": "neat",
+      "learners": 3,
+      "finds": 3
+    },
+    {
+      "word": "edge",
+      "learners": 3,
+      "finds": 3
+    },
+    {
+      "word": "earn",
+      "learners": 3,
+      "finds": 3
+    },
+    {
+      "word": "dose",
+      "learners": 3,
+      "finds": 3
+    },
+    {
+      "word": "vend",
+      "learners": 3,
+      "finds": 3
+    },
+    {
+      "word": "soil",
+      "learners": 3,
+      "finds": 3
+    },
+    {
+      "word": "peer",
+      "learners": 3,
+      "finds": 3
+    },
+    {
+      "word": "hard",
+      "learners": 3,
+      "finds": 3
+    }
+  ]
+}

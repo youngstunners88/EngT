@@ -107,6 +107,24 @@ export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn
       playSfx("mastery-chime")
     }
   }, [learner.profile?.wordStats, playSfx])
+  // A director challenge ("find a 4-letter word in any direction") is met by a long-enough new bonus word.
+  const [challengeDone, setChallengeDone] = useState<{ key: number; word: string } | null>(null)
+  const bonusSeenRef = useRef(0)
+  const { challenge, completeChallenge } = director
+  useEffect(() => {
+    const fresh = gameState.bonusFinds.slice(bonusSeenRef.current)
+    bonusSeenRef.current = gameState.bonusFinds.length
+    if (!challenge) return
+    const hit = fresh.find((f) => !f.repeat && f.word.length >= challenge.minLen)
+    if (hit) {
+      completeChallenge()
+      setChallengeDone({ key: Date.now(), word: hit.word })
+      playSfx("mastery-chime", 0.6)
+    }
+  }, [gameState.bonusFinds, challenge, completeChallenge, playSfx])
+  useEffect(() => {
+    if (gameState.bonusFinds.length === 0) bonusSeenRef.current = 0 // new run
+  }, [gameState.bonusFinds.length])
   const drillSeqRef = useRef(0)
   useEffect(() => {
     if (about?.drill && gameState.wordSeq !== drillSeqRef.current && !gameState.gameOver) {
@@ -277,6 +295,7 @@ export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn
     director,
     about,
     mastered,
+    challengeDone,
   }
 }
 

@@ -73,15 +73,26 @@ export interface DirectorState {
   recent: string[]
   /** Latest reasons, newest first (debug overlay, coach, Progress). */
   log: Reason[]
+  /**
+   * A bonus-word challenge offered to a strong player instead of more pressure ("find a 4-letter word in any
+   * direction"). Earned challenge, not imposed difficulty. Cleared by the bridge when met (or replaced).
+   */
+  challenge?: Challenge | null
+}
+
+export interface Challenge {
+  /** Minimum length of the bonus word that completes it. */
+  minLen: number
+  text: string
 }
 
 export interface Reason {
-  kind: "word" | "knob" | "drill" | "tone" | "hint"
+  kind: "word" | "knob" | "drill" | "tone" | "hint" | "challenge"
   text: string
 }
 
 export function initialDirector(): DirectorState {
-  return { tune: { ...NEUTRAL_TUNE }, sinceChange: 99, lastDir: 0, sinceDrill: 99, recent: [], log: [] }
+  return { tune: { ...NEUTRAL_TUNE }, sinceChange: 99, lastDir: 0, sinceDrill: 99, recent: [], log: [], challenge: null }
 }
 
 const clamp = (n: number, [lo, hi]: [number, number]) => Math.max(lo, Math.min(hi, n))
@@ -136,7 +147,14 @@ export function adjustKnobs(state: DirectorState, model: LearnerModel, bounds = 
     else if (t.snareMult < 1) { t.snareMult = round2(clamp(t.snareMult + 0.2, bounds.snareMult)); text = `Snares return because ${why}.` }
     else if (t.tierShift < 0) { t.tierShift += 1; text = `Back to your own word list because ${why}.` }
     else if (t.fuseDelta > 0 && !drilling) { t.fuseDelta -= 1; text = `Fuse −1 piece because ${why}.` }
-    else if (pressure >= MAX_PRESSURE_KNOBS || drilling) { /* capped, or a drill is running: no new pressure */ }
+    else if (pressure >= MAX_PRESSURE_KNOBS || drilling) {
+      // Capped (or drilling): offer a bonus-word challenge instead — strong players earn challenge, they aren't pushed.
+      if (!drilling && !state.challenge) {
+        const challenge: Challenge = { minLen: 4, text: "Challenge: find a 4-letter word in any direction" }
+        const reason: Reason = { kind: "challenge", text: `${challenge.text}, because ${why}.` }
+        return { state: { ...next, sinceChange: 0, lastDir: 1, challenge }, reason }
+      }
+    }
     else if (t.tierShift < bounds.tierShift[1] && t.tierShift === 0) { t.tierShift += 1; text = `Some harder words mixed in because ${why}.` }
     else if (t.fuseDelta === 0 && !drilling && bounds.fuseDelta[0] < 0) { t.fuseDelta -= 1; text = `Fuse −1 piece because ${why}.` }
     else if (t.snareMult === 1 && bounds.snareMult[1] > 1) { t.snareMult = round2(clamp(t.snareMult + 0.2, bounds.snareMult)); text = `More snares because ${why}.` }

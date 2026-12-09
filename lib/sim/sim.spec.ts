@@ -37,6 +37,7 @@ function robust(p: (typeof PERSONAS)[number]) {
       quits: mean((r) => r.sessions.filter((s) => s.rageQuit).length),
       flips: mean((r) => reversals(r)),
       frustration: mean((r) => frustration(r)),
+      bonusPer100: mean((r) => (100 * r.sessions.reduce((a, x) => a + x.bonusWords, 0)) / Math.max(1, r.sessions.reduce((a, x) => a + x.pieces, 0))),
     }
   }
   return { on: agg(true), off: agg(false) }
@@ -131,30 +132,15 @@ afterAll(() => {
     "",
     `**Robustness: mean over ${ROBUST_SEEDS} seeds** (judge tuning changes here; the table above is one seed).`,
     "",
-    "| Persona | First-try on / off | Timeouts on / off | Rage quits on / off | Flip-flops (director) | Mean frustration on / off |",
-    "|---|---|---|---|---|---|",
+    "| Persona | First-try on / off | Timeouts on / off | Rage quits on / off | Flip-flops (director) | Mean frustration on / off | Bonus words / 100 pieces |",
+    "|---|---|---|---|---|---|---|",
   )
-  for (const p of PERSONAS) {
+  const hunter = { ...PERSONAS.find((p) => p.id === "average")!, id: "average-hunter", label: "average learner + bonus hunter", bonusHunter: true }
+  for (const p of [...PERSONAS, hunter]) {
     const r = robust(p)
     lines.push(
       `| ${p.label} | ${pct(r.on.firstTry)} / ${pct(r.off.firstTry)} | ${r.on.timeouts.toFixed(1)} / ${r.off.timeouts.toFixed(1)} | ${r.on.quits.toFixed(1)} / ${r.off.quits.toFixed(1)} | ` +
-        `${r.on.flips.toFixed(1)} | ${pct(r.on.frustration)} / ${pct(r.off.frustration)} |`,
-    )
-  }
-  // Robustness: one seed per persona is noisy (small rule changes reshuffle every random draw). The same personas over
-  // ROBUST_SEEDS seeds, means only — this is the table to judge a tuning change by.
-  lines.push(
-    "",
-    `**Robustness: mean over ${ROBUST_SEEDS} seeds** (judge tuning changes here; the table above is one seed).`,
-    "",
-    "| Persona | First-try on / off | Timeouts on / off | Rage quits on / off | Flip-flops (director) | Mean frustration on / off |",
-    "|---|---|---|---|---|---|",
-  )
-  for (const p of PERSONAS) {
-    const r = robust(p)
-    lines.push(
-      `| ${p.label} | ${pct(r.on.firstTry)} / ${pct(r.off.firstTry)} | ${r.on.timeouts.toFixed(1)} / ${r.off.timeouts.toFixed(1)} | ${r.on.quits.toFixed(1)} / ${r.off.quits.toFixed(1)} | ` +
-        `${r.on.flips.toFixed(1)} | ${pct(r.on.frustration)} / ${pct(r.off.frustration)} |`,
+        `${r.on.flips.toFixed(1)} | ${pct(r.on.frustration)} / ${pct(r.off.frustration)} | ${r.on.bonusPer100.toFixed(1)} |`,
     )
   }
   const rows = [...results.values()].flatMap(({ on, off }) => [on, off].flatMap((r) => r.events.map((event) => ({ learner: `${r.persona.id}-${r.director ? "on" : "off"}`, event }))))

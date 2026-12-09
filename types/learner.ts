@@ -115,6 +115,15 @@ export type LearnerEvent =
       avgLatencyMs: number
       promptVersion?: string
     }
+  /**
+   * v3.1 · a bonus word the player built on their own (not the target, first find this run; blocklist-filtered, so a
+   * blocked word never reaches here). Discovered vocabulary, data that exists nowhere else:
+   *   word → which words the coach may praise ("you found TIN by yourself") and word-list proposals (learning run);
+   *   length → whether the dictionary is too easy / the director's "find a 4-letter word" challenge;
+   *   direction → which directions the player reads (coach tip, seeded diagonal);
+   *   level → bonus words per floor (letter supply tuning). Never changes SM-2 or Elo for list words.
+   */
+  | { type: "bonus_word"; at: number; word: string; length: number; direction: import("@/types/game").WordDirection; level: number }
   /** v3 · a minimal-pair drill ("think / sink") → whether the phoneme confusion is shrinking. */
   | { type: "drill"; at: number; pattern: string; target: string; foil: string; verdict: "correct" | "close" | "wrong"; heard?: string }
   /** v3 · measured effect of a coach briefing on its focus words → which prompt version / hooks work (E5, E7). */
