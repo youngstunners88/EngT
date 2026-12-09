@@ -5,10 +5,11 @@
  * invented) or typed text, and the learner's data controls (download, import, delete; dev-only learning-run press).
  * Available to everyone for now (owner's call: not gated as a "pro" feature yet).
  */
+import { IS_STATIC } from "@/lib/static-build"
 import { useRef, useState } from "react"
 import { Camera, Download, FileUp, Printer, Trash2, Send, Check, X } from "lucide-react"
 import type { WeekReport } from "@/lib/progress"
-import { type Candidate, type CustomWord, toCustomWord } from "@/lib/word-list"
+import { type Candidate, type CustomWord, parseWordList, toCustomWord, validateWords } from "@/lib/word-list"
 
 interface Props {
   week: WeekReport
@@ -128,9 +129,17 @@ function WordListImport({ existing, onSave }: { existing: CustomWord[]; onSave: 
     setBusy(true)
     setError(null)
     try {
-      const res = await fetch("/api/wordlist", typeof body === "string" ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: body }) } : { method: "POST", body })
-      const data = (await res.json()) as { candidates?: Candidate[]; error?: string }
-      if (!res.ok || !data.candidates) throw new Error(data.error ?? "Couldn't read that list.")
+      let data: { candidates?: Candidate[]; error?: string }
+      if (IS_STATIC) {
+        // No server (itch): typed lists are checked here; without a lexicon every new word needs a grown-up's definition.
+        if (typeof body !== "string") throw new Error("Photo reading isn't available here: type the words instead.")
+        data = { candidates: validateWords(parseWordList(body), null) }
+      } else {
+        const res = await fetch("/api/wordlist", typeof body === "string" ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: body }) } : { method: "POST", body })
+        data = (await res.json()) as { candidates?: Candidate[]; error?: string }
+        if (!res.ok) throw new Error(data.error ?? "Couldn't read that list.")
+      }
+      if (!data.candidates) throw new Error(data.error ?? "Couldn't read that list.")
       setCandidates(data.candidates)
       setPicked(Object.fromEntries(data.candidates.filter((c) => c.status === "game" || c.status === "lexicon").map((c) => [c.word, true])))
       if (data.candidates.length === 0) setError("No words found. Try a sharper photo, or type them.")
@@ -155,7 +164,7 @@ function WordListImport({ existing, onSave }: { existing: CustomWord[]; onSave: 
 
   return (
     <div className="text-sm text-white/85 space-y-3">
-      <p className="text-white/65 text-xs">Snap a photo of a spelling list or type the words. Each word is checked before it can appear in the game; nothing is made up.</p>
+      <p className="text-white/65 text-xs">{IS_STATIC ? "Type the words of a spelling list." : "Snap a photo of a spelling list or type the words."} Each word is checked before it can appear in the game; nothing is made up.</p>
       <div className="flex gap-2">
         <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" capture="environment" className="sr-only" aria-label="Photo of a word list"
           onChange={(e) => {
@@ -167,13 +176,16 @@ function WordListImport({ existing, onSave }: { existing: CustomWord[]; onSave: 
             e.target.value = ""
           }}
         />
-        <button disabled={busy} onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-500/90 hover:bg-amber-400 text-slate-950 font-semibold disabled:opacity-50">
-          <Camera className="w-4 h-4" aria-hidden /> {busy ? "Reading…" : "Photo of a list"}
-        </button>
+        {/* Photo reading needs the local OCR server: hidden in the static (itch) build; typed lists always work. */}
+        {!IS_STATIC && (
+          <button disabled={busy} onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-500/90 hover:bg-amber-400 text-slate-950 font-semibold disabled:opacity-50">
+            <Camera className="w-4 h-4" aria-hidden /> {busy ? "Reading…" : "Photo of a list"}
+          </button>
+        )}
       </div>
       <div className="flex gap-2">
         <label className="sr-only" htmlFor="typed-list">Type words, one per line or separated by commas</label>
-        <textarea id="typed-list" value={text} onChange={(e) => setText(e.target.value)} rows={2} placeholder="or type: think, mouth, three…" className="flex-1 rounded-lg bg-white/5 border border-white/10 px-2 py-1.5 text-white placeholder:text-white/35 resize-none" />
+        <textarea id="typed-list" value={text} onChange={(e) => setText(e.target.value)} rows={2} placeholder={IS_STATIC ? "think, mouth, three…" : "or type: think, mouth, three…"} className="flex-1 rounded-lg bg-white/5 border border-white/10 px-2 py-1.5 text-white placeholder:text-white/35 resize-none" />
         <button disabled={busy || !text.trim()} onClick={() => void send(text)} className="px-3 rounded-lg bg-white/10 hover:bg-white/15 text-white font-medium disabled:opacity-40">Check</button>
       </div>
       {error && <p role="alert" className="text-amber-200 text-xs">{error}</p>}

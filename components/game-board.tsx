@@ -103,7 +103,7 @@ export function GameBoard({ gameState, isPaused, fx, countdown, onRestart, overl
         {/* Score pop-ups */}
         <div className="absolute inset-x-0 top-[42%] flex flex-col items-center pointer-events-none">
           {fx?.popups.map((p) => (
-            <div key={p.key} className={`fx-popup fx-popup-${p.tone}`}>
+            <div key={p.key} className={`fx-popup fx-popup-${p.tone}${p.small ? " fx-popup-small" : ""}`}>
               {p.text}
             </div>
           ))}

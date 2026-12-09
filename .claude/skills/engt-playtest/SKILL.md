@@ -52,10 +52,19 @@ left running. Before you end ANY turn in which you opened the game:
 3. Confirm: `ps -eo pid,args | grep -E "next dev|next-server" | grep -v grep` shows only that one server, and
    `wpctl status` shows no un-paused EngT/Chromium stream.
 4. One dev server at a time. Reuse the running one (`preview_start` reuses by name) instead of starting another port.
+   **Never start a second `next dev` on the same `.next/`** (2026-12-09: `preview_start engt-dev` fell back to :3124 while the
+   owner's :3123 was up; both wrote `.next/` and :3123 started serving 404s). If you need your own server, use
+   `engt-claude` (`NEXT_DIST_DIR=.next-claude`, :3125). Gate builds: `NEXT_DIST_DIR=.next-gate npx next build`.
 5. When handing work to another session, tell it to do the same.
 
 The game itself also guards this: `hooks/use-game-session.ts` pauses the game (music and voice follow) whenever the tab is
 hidden, and music never autoplays in a hidden tab. Don't remove that.
+
+## 4b. The static (itch) build
+
+`npm run build:itch`, then `preview_start { name: "itch-preview" }` → `http://localhost:4173/html/123456/index.html`
+(serves `out-itch` under a deep path; 403 for folder URLs like itch). Same flow at both sizes; `preview_logs` must show no
+404 / 403 from the game. Skill `engt-itch-release`.
 
 ## 5. Proof
 

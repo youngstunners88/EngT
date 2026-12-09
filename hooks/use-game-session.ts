@@ -5,6 +5,7 @@
  * Wires: SM-2 word picker → engine → learning bridge, plus sound, music, the announcer voice,
  * the 3-2-1-GO countdown, the living-board fx and word typing. Shells keep only layout and input.
  */
+import { asset } from "@/lib/static-build"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useGameState } from "@/hooks/use-game-state"
 import { useAudio } from "@/hooks/use-audio"
@@ -87,7 +88,7 @@ export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn
   const playSfx = useCallback(
     (name: "mastery-chime" | "drill-ding" | "page-turn", volume = 0.7) => {
       if (!audioEnabled || typeof Audio === "undefined") return
-      const el = (sfxRef.current[name] ??= new Audio(`/audio/sfx/${name}.mp3`))
+      const el = (sfxRef.current[name] ??= new Audio(asset(`/audio/sfx/${name}.mp3`)))
       el.volume = volume
       el.currentTime = 0
       void el.play().catch(() => undefined)

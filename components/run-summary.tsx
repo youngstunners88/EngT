@@ -4,6 +4,7 @@
  * End of a run: the Word Book. Words spoken / spelled / typed / burst / missed, Fevers, bosses beaten,
  * and a "Say them again" rapid-fire round over the words that weren't spoken (speaking practice that feeds SM-2).
  */
+import { asset } from "@/lib/static-build"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import type { GameState, WordData } from "@/types/game"
 import type { AnnouncerApi } from "@/hooks/use-announcer"
@@ -176,7 +177,7 @@ function WordCard({ id }: { id: string }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={`/art/words/${id}.webp`}
+      src={asset(`/art/words/${id}.webp`)}
       alt=""
       width={72}
       height={72}

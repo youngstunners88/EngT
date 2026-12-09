@@ -303,3 +303,34 @@ Courage point; Fever and boss tracks still win); "Soft 3.1" plays on menu / brie
 first tap when autoplay is blocked; hidden tab = silent). Music now streams (`preload="none"`). Verified in the browser:
 menu → track-8, game → track-0, burnt fuse (Courage −1) → track-10; no 404s. **Not verified:** the songs' fit by ear (I can
 measure loudness, not taste) — owner to listen. Layer: Layer 2 only (no decision needs which track was playing yet).
+
+## 2026-12-09 — Phase 5: the itch.io release (static, no server)
+
+**Build.** `npm run build:itch` (`scripts/build-itch.mjs`): rsync a staging copy **without `app/api`** (POST route handlers
+can't be exported; chosen over a `pageExtensions` scheme because it renames nothing and leaves the dev/server build untouched),
+`next build` with `ITCH=1` (`output: "export"`, `trailingSlash`) and `NEXT_PUBLIC_STATIC=1`, then post-process for itch's CDN
+sub-folder: relative `_next/` and public paths per page depth (attributes and the inline RSC payload), CSS font URLs → `../media/`,
+webpack public path derived from its own `<script>` URL, RSC `.txt` payloads dropped. Result: **502 files, 86 MB extracted,
+80 MB zip** (itch limits: 1,000 files / 500 MB / 200 MB per file; largest = the 41 MB speech model).
+
+**No server, every fallback kept.** All client `/api` calls check `IS_STATIC`: coach → `lib/coach-fallback.ts` in the browser
+(still uses the learner's memory incl. bonus words), speech → on-device Vosk only (no browser recogniser unless on-device
+fails), ElevenLabs TTS → pre-rendered clips, teacher lists → typed + `validateWords(…, null)` (photo OCR hidden), telemetry off.
+**Vercel Analytics was loading in every production build — now off in the static build** (the page promises no tracking).
+Bonus words are spoken only with an on-device browser voice. Every `public/` URL goes through `asset()`; page links name
+`…/index.html` (itch answers 403 for folder URLs) via `pageHref` / `NavLink` (plain anchors in static).
+
+**Proof (served at `http://localhost:4173/html/123456/index.html`, 403 on folders like itch).** Menu → briefing ("offline mode"
+coach) → game (voice clips, letters, music, bonus dictionary all loaded from the sub-path) → game over → restart → Progress
+(`…/progress/index.html`, fits 1024×768) → Menu: **zero 404 / 403 from the game** (the browser's own `/favicon.ico` probe at
+the domain root is the only miss). At 375×667: no scroll; `?mic` engines = `on-device` only; tap "fish" and hold "tree" both
+heard correctly from the fake mic. `npm run build` (server) still passes.
+
+**Page.** `distribution/itch/` workspace (`CONTEXT.md`: platform rules, settings, copy for parents/teachers/players, privacy,
+credits, checklist) + skill `engt-itch-release`. Media from `scripts/itch/capture.mjs` (Playwright + system Chromium, Chrome's
+screencast → ffmpeg; stages moments with the dev-only `__engtBoard`) and `scripts/itch/trailer.sh` (ffmpeg, owner's "ZULU"):
+cover 630×500, 6 screenshots (desktop + phone, menu / diagonal burst / bonus word / Progress), a GIF of a diagonal Word Burst
+and a bonus word, a 24 s trailer. The trailer is ffmpeg rather than HyperFrames: same output, no extra toolchain.
+
+**Not done here (owner's part):** itch account / slug, `butler login`, the upload, testing the mic inside itch's iframe, and
+making the page public. Layer: rented hosting + page; built the static build; what learns stays the layer above (page copy).

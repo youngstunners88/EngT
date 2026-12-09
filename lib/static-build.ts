@@ -16,6 +16,16 @@ export function asset(path: string): string {
   return new URL(p, assetBase()).href
 }
 
+/**
+ * Link to another page of the game. In the static build pages are folders with an index.html, and itch answers 403 for
+ * a URL ending in "/", so links name the file explicitly and are relative to the current page.
+ */
+export function pageHref(page: "" | "progress", from: "" | "progress" = ""): string {
+  if (!IS_STATIC) return page ? `/${page}` : "/"
+  const up = from ? "../" : "./"
+  return page ? `${up}${page}/index.html` : `${up}index.html`
+}
+
 let base: string | null = null
 /** The folder that holds index.html (the export's root), worked out once from this script's own URL. */
 function assetBase(): string {

@@ -30,6 +30,8 @@ export interface Popup {
   key: number
   text: string
   tone: FxTone
+  /** A note under a popup (a bonus word's definition): small text. */
+  small?: boolean
 }
 
 export interface FxState {
@@ -239,8 +241,8 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
   )
 
   const popup = useCallback(
-    (text: string, tone: FxTone) => {
-      const p = { key: ++popKeyRef.current, text, tone }
+    (text: string, tone: FxTone, small = false) => {
+      const p = { key: ++popKeyRef.current, text, tone, small }
       setPopups((list) => [...list.slice(-3), p])
       later(() => setPopups((list) => list.filter((x) => x.key !== p.key)), 1100)
     },
@@ -435,7 +437,7 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
           if (e.cells?.length) sweep({ key: e.id, cells: e.cells.map(({ row, col }) => ({ row, col })), tone: "violet", label: w }, 1400)
           const known = e.word ? catalogByText(e.word) : undefined
           popup(`${w}! +${e.points ?? 0}`, "violet")
-          if (known?.definition) later(() => popup(known.definition.length > 34 ? known.definition.slice(0, 33) + "…" : known.definition, "white"), 200)
+          if (known?.definition) later(() => popup(known.definition.length > 40 ? known.definition.slice(0, 39) + "…" : known.definition, "white", true), 200)
           sfx(() => audio.playGem())
           // Spoken only when nobody else is talking: bonus words are frequent (~1 per 4 pieces) and never talk over Lumen.
           if (e.word && announcer.enabled && !announcer.speaking) later(() => (known ? announcer.sayWord(known.id, 5) : speakWordText(e.word!)), 250)

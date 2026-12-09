@@ -18,7 +18,8 @@
     "words:approve": "node scripts/approve-words.mjs",
     "recap": "node --import ./scripts/lib/ts-alias.mjs scripts/recap.mjs",
     "speech-model": "node scripts/fetch-speech-model.mjs",
-    "bonus-words": "node --no-warnings scripts/build-bonus-words.mjs"
+    "bonus-words": "node --no-warnings scripts/build-bonus-words.mjs",
+    "build:itch": "node scripts/build-itch.mjs"
   },
   "dependencies": {
     "@ai-sdk/react": "^3.0.170",

@@ -9,6 +9,7 @@
  * Every clip is routed through one WebAudio AnalyserNode so the on-screen cast can lip-flap to the real
  * amplitude (`level()`), and `speaker` says which character is talking.
  */
+import { asset } from "@/lib/static-build"
 import { useCallback, useEffect, useRef, useState } from "react"
 import announcer from "@/data/announcer.json"
 
@@ -48,14 +49,14 @@ let EL: ElManifest | null = null
 let elLoading: Promise<void> | null = null
 function loadElManifest() {
   if (elLoading || typeof window === "undefined") return elLoading
-  elLoading = fetch("/audio/voice-el/manifest.json")
+  elLoading = fetch(asset("/audio/voice-el/manifest.json"))
     .then((r) => (r.ok ? r.json() : null))
     .then((m: ElManifest | null) => void (EL = m))
     .catch(() => undefined)
   return elLoading
 }
 
-const lineUrl = (id: string) => EL?.lines[id] ?? `/audio/voice/${id}.mp3`
+const lineUrl = (id: string) => asset(EL?.lines[id] ?? `/audio/voice/${id}.mp3`)
 /**
  * Words without a rendered clip (a teacher's imported list, a word added before `npm run voice` ran) fall back to the
  * browser's own speech, so the spell-out never goes silent. Ids → text, registered by whoever introduces the word.
@@ -64,9 +65,19 @@ const WORD_TEXT = new Map<string, string>()
 export function registerWordText(id: string, text: string) {
   WORD_TEXT.set(id, text)
 }
-/** Say a word the game has no clip for (a bonus word) with the browser's own voice, preferring an on-device voice. */
+/**
+ * Say a word the game has no clip for (a bonus word) with an ON-DEVICE browser voice only. Some browsers' default voices
+ * are online services; for children we'd rather stay silent than send even the word's text away.
+ */
 export function speakWordText(text: string) {
-  speakFallback(text, false, () => undefined)
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return
+  const local = window.speechSynthesis.getVoices().find((v) => v.localService && v.lang.startsWith("en"))
+  if (!local) return
+  const u = new SpeechSynthesisUtterance(text)
+  u.lang = local.lang
+  u.voice = local
+  u.rate = 0.9
+  window.speechSynthesis.speak(u)
 }
 function speakFallback(text: string, slow: boolean, done: () => void) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return done()
@@ -79,8 +90,8 @@ function speakFallback(text: string, slow: boolean, done: () => void) {
   window.speechSynthesis.speak(u)
 }
 
-const wordUrl = (wordId: string, slow = false) => (slow ? EL?.slow[wordId] : EL?.words[wordId]) ?? `/audio/words/${wordId}${slow ? "-slow" : ""}.mp3`
-const letterUrl = (letter: string) => EL?.letters[letter.toLowerCase()] ?? `/audio/letters/${letter.toLowerCase()}.mp3`
+const wordUrl = (wordId: string, slow = false) => asset((slow ? EL?.slow[wordId] : EL?.words[wordId]) ?? `/audio/words/${wordId}${slow ? "-slow" : ""}.mp3`)
+const letterUrl = (letter: string) => asset(EL?.letters[letter.toLowerCase()] ?? `/audio/letters/${letter.toLowerCase()}.mp3`)
 
 interface ClipSpec {
   url: string

@@ -1,5 +1,7 @@
 "use client"
 
+import { IS_STATIC } from "@/lib/static-build"
+import { buildDeterministicBriefing } from "@/lib/coach-fallback"
 import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { MicPrimer } from "@/components/mic-primer"
@@ -55,13 +57,19 @@ export function LearnerBriefing({
     setLoading(true)
     setErrored(false)
     try {
-      const res = await fetch("/api/coach/briefing", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(request),
-      })
-      if (!res.ok) throw new Error("Briefing failed")
-      const data = (await res.json()) as CoachBriefing
+      let data: CoachBriefing
+      if (IS_STATIC) {
+        // No server (itch): the same rule-based briefing the server falls back to, built here from the learner's memory.
+        data = { generatedAt: Date.now(), difficulty: request.difficulty, source: "fallback", provider: "rules", promptVersion: request.promptVersion, ...buildDeterministicBriefing(request) } as CoachBriefing
+      } else {
+        const res = await fetch("/api/coach/briefing", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(request),
+        })
+        if (!res.ok) throw new Error("Briefing failed")
+        data = (await res.json()) as CoachBriefing
+      }
       setBriefing(data)
       onBriefingReady(data)
     } catch (err) {

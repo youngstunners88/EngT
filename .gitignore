@@ -38,3 +38,5 @@ public/models/
 /out-itch/
 /dist-itch/
 .cache/
+# Raw capture recordings (re-made by scripts/itch/capture.mjs)
+/distribution/itch/assets/raw/

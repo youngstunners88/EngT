@@ -20,6 +20,9 @@ npm run sim          # simulated learners on the real engine: proof the game ada
 npm run learning-run # outer loop over .telemetry/ → data/tuning.proposed.json + charted report; `-- --approve` ships it
 npm run voice        # re-render announcer, letter and word clips (Piper, offline) after editing data/announcer.json or words
 npm run voice:el     # ElevenLabs hero voices: dry run + character count; `-- --yes` spends credits (ask the owner first)
+npm run bonus-words  # rebuild public/data/bonus-words.txt (SCOWL + blocklist) and lib/blocklist.generated.ts
+npm run speech-model # fetch the on-device speech model into public/models/ (41 MB, not committed)
+npm run build:itch   # static itch.io build → out-itch/ + dist-itch/engt-itch.zip (distribution/itch/CONTEXT.md)
 ```
 
 No env vars are needed to play. `.env.example` lists the optional ones (coach AI, ElevenLabs).
@@ -68,6 +71,8 @@ Assets made with creative-hub tools enter **only** through `public/` (see §4).
 | Progress screen, weekly report, teacher word lists, data export/import | `components/CONTEXT.md` | `components/progress/*`, `lib/progress.ts`, `hooks/use-progress.ts`, `app/api/wordlist` | `dataviz` for charts; `design:design-critique` | Fits 1024×768 and 375×667 with no page scroll |
 | Generated / imported words, word cards, medals, SFX, recap video | `data/CONTEXT.md` | `data/words/`, `scripts/*`, `recap/` | skill `engt-content-pipeline` | Validated against the lexicon, licence in `LICENCES.md`, owner approved |
 | Product direction / what to build next | `claude-pack/planning/CONTEXT.md`, `claude-pack/planning/layer3-roadmap.md` | `claude-pack/docs/build-log.md` | — | Decision recorded in the build log |
+| **itch.io release**: static build (no server), sub-path test, page media, butler upload | `distribution/itch/CONTEXT.md` | `scripts/build-itch.mjs`, `lib/static-build.ts`, `scripts/itch/*` | skill `engt-itch-release`, `security-review` | `npm run build:itch` under the limits; plays from `…/html/123456/index.html` with zero 404s at both sizes; page stays Draft until the owner says public |
+| Board words: target in 8 directions (Sharp Eyes), **bonus words**, the blocklist | `lib/CONTEXT.md` | `lib/engine/hazards.ts` (`findWordMatch`), `lib/engine/bonus-words.ts`, `lib/bonus-dictionary.ts`, `data/lexicon/blocklist.txt` → `npm run bonus-words` | skills `engt-game-feel`, `engt-learning-loop` | `npm test` green incl. the 8-direction blocklist test; sim reports bonus words / 100 pieces |
 | **Which layer to build at** (any new feature: rent / build / learn) | `claude-pack/planning/coach-lessons.md` (the layer test) | — | — | Build log names the layer; commodity parts sit behind an interface; the feature emits an event with a `learning-run` path |
 
 ## 4. Creative-hub tools (`~/creative-hub`)
