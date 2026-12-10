@@ -35,7 +35,7 @@ burst lands ~1.5 s after its mark in `raw/desktop.marks.json`.
 
 - butler is itch's official CLI (MIT): download only from `https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default`
   (itch docs), after asking the owner. The owner runs `butler login` themselves.
-- `butler push out-itch <user>/<game>:html5 --userversion <x.y.z>`; then on itch: kind **HTML**, tag the upload
+- `butler push out-itch youngstunners88/english-tetris:html5 --userversion <x.y.z>`; then on itch: kind **HTML**, tag the upload
   "Playable in browser". Or upload `dist-itch/engt-itch.zip` in the web UI.
 - Keep the page **Draft**. Test the mic inside itch's iframe; if blocked, the in-game "Open in its own window" link is the
   fallback. Public **only** on the owner's explicit word.

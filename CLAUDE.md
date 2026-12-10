@@ -98,15 +98,21 @@ Which tool serves which game need, and the rules, are in **`claude-pack/creative
   (`lib/talk-gesture.ts`). The mic is opened per attempt and closed right after; never record otherwise.
 - **The engine never imports Pixi, GSAP, audio or the learner model.** Fx react to events.
 - Log meaningful changes in `claude-pack/docs/build-log.md` (date, change, reason, files).
-- **Merge PRs as soon as they are clear** (owner's standing rule, 2026-12-10). Don't ask; merge, then report it. A PR is
-  clear when **all** of these hold:
-  1. GitHub says it is open, not a draft, `MERGEABLE` / `CLEAN` (no conflicts), and any CI checks pass.
-  2. On the PR's head: `npm run typecheck`, `npm test` and `npm run sim` are green and `npm run build` passes.
-  3. Its base is `main`, or the PR below it in the stack was merged first. Merge bottom-up, then retarget the next PR
-     to `main` (`gh pr edit N --base main`) and check it again.
-  4. Its body has no unticked box that verifies the PR's own change (e.g. "real-microphone test"). Release steps and
-     owner decisions that don't change the code (itch upload, approving tuning) don't block.
+- **Commit, push, merge and ship without asking when it's right** (owner's standing rule, 2026-12-10). Don't end a turn
+  with "shall I commit / push / merge / upload?". Do it, then report what you did and where.
+  - **Commit + push** when finished work passes the "Done means" gate (§1). Use a feature branch, never commit
+    straight to `main`, and never commit secrets (`.env*`).
+  - **Ship** means `npm run build:itch` and then `butler push out-itch youngstunners88/english-tetris:html5`, once the
+    release checklist in `distribution/itch/CONTEXT.md` passes (sub-path test at both sizes, zero 404s). butler only
+    updates the build. The page's **visibility (Draft → Public) stays the owner's switch** in the itch dashboard,
+    because the audience includes children.
+  - **Merge** when a PR is clear, meaning **all** of these hold:
+    1. GitHub says it is open, not a draft, `MERGEABLE` / `CLEAN` (no conflicts), and any CI checks pass.
+    2. On the PR's head: `npm run typecheck`, `npm test` and `npm run sim` are green and `npm run build` passes.
+    3. Its base is `main`, or the PR below it in the stack was merged first. Merge bottom-up, then retarget the next
+       PR to `main` (`gh pr edit N --base main`) and check it again.
+    4. Its body has no unticked box that verifies the PR's own change (e.g. "real-microphone test"). Release steps
+       and owner decisions that don't change the code (itch upload, approving tuning) don't block.
 
-  Use a merge commit (`gh pr merge N --merge`), the same way #1 was merged. Never force-push, never merge a red or
-  conflicted PR, and never use admin bypass. Merging is not publishing: the itch page still goes public only on the
-  owner's word.
+    Use a merge commit (`gh pr merge N --merge`), the same way #1 was merged.
+  - **Never:** force-push, merge a red or conflicted PR, use admin bypass, or flip the itch page to Public.

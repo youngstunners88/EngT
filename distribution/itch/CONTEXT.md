@@ -1,5 +1,7 @@
 # distribution/itch/ — single job
 
+Project: **https://youngstunners88.itch.io/english-tetris** (butler target `youngstunners88/english-tetris:html5`).
+
 Everything needed to put EngT on **itch.io** as a free HTML5 game that runs with **no server**: platform rules, the page
 copy, the page settings, the media, and the release checklist. Skill: `engt-itch-release` (`.claude/skills/`).
 
@@ -89,7 +91,7 @@ Media: `node scripts/itch/capture.mjs http://localhost:<dev port>` (needs a dev 
 2. `npm run build:itch`; the printed counts are under the limits.
 3. Sub-path test in `itch-preview` at both sizes (flow above), mic chain via `?mic` (on-device engine only), no 404 / 403.
 4. Owner: `butler login` (owner types it; Claude never sees the key), then
-   `butler push out-itch <user>/<game>:html5` — or upload `dist-itch/engt-itch.zip` in the web UI.
+   `butler push out-itch youngstunners88/english-tetris:html5` — or upload `dist-itch/engt-itch.zip` in the web UI.
 5. Edit game: kind HTML, tag the upload "Playable in browser", settings from the table, media, copy. **Keep it Draft.**
 6. Open the draft: game, mic (or the "own window" fallback), both sizes, Progress, music. Show the owner.
 7. **Public only on the owner's word.**
