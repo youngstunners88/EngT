@@ -334,3 +334,15 @@ and a bonus word, a 24 s trailer. The trailer is ffmpeg rather than HyperFrames:
 
 **Not done here (owner's part):** itch account / slug, `butler login`, the upload, testing the mic inside itch's iframe, and
 making the page public. Layer: rented hosting + page; built the static build; what learns stays the layer above (page copy).
+
+## 2026-12-10 — Renamed to English Blox
+- **Change:** the game is now **English Blox — Speak to Survive** (was "Word Tower" in the header and "Letter Tetris" on the
+  menu). The tab title, menu, both shell headers, weekly report, export errors, itch cover, screenshots, GIF and trailer all
+  changed; the itch page title too. The saved-progress key `english-tetris.learner.v1` and the itch address
+  `youngstunners88.itch.io/english-tetris` are unchanged.
+- **Why:** the owner chose the name; "Tetris" is a trademark that is enforced against games on itch.io.
+- **Also:** `scripts/itch/trailer.sh` now builds the page GIF and cuts both from the capture marks (no fixed seconds), and
+  the sim's report hook has a 3-minute limit (its 20-seed sweep outran vitest's 10 s default on a busy machine).
+- **Files:** `app/layout.tsx`, `components/main-menu.tsx`, `components/tetris-game.tsx`, `components/mobile-tetris-game.tsx`,
+  `components/progress/teacher-panel.tsx`, `hooks/use-progress.ts`, `scripts/recap.mjs`, `scripts/itch/trailer.sh`,
+  `lib/sim/sim.spec.ts`, `distribution/itch/`, `CLAUDE.md`, `README.md`.

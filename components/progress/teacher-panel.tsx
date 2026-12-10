@@ -62,7 +62,7 @@ function Report({ week }: { week: WeekReport }) {
     <article className="text-white/85 text-sm leading-relaxed print:text-black print:text-[12pt]" id="weekly-report">
       <header className="flex items-start justify-between gap-3 mb-3">
         <div>
-          <h3 className="text-base font-semibold text-white print:text-black">Word Tower: weekly report</h3>
+          <h3 className="text-base font-semibold text-white print:text-black">English Blox: weekly report</h3>
           <p className="text-white/55 print:text-black/60 text-xs">
             {week.from} to {week.to}
           </p>

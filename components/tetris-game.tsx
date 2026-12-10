@@ -100,7 +100,7 @@ export function TetrisGame({ difficulty, onBackToMenu, learner }: TetrisGameProp
       <MicDiagnostics speech={g.speech} />
       <header className="relative z-10 h-10 shrink-0 flex items-center justify-between">
         <div className="flex items-baseline gap-3">
-          <h1 className="text-2xl font-black tracking-tight bg-gradient-to-r from-amber-200 via-yellow-300 to-orange-300 bg-clip-text text-transparent">Word Tower</h1>
+          <h1 className="text-2xl font-black tracking-tight bg-gradient-to-r from-amber-200 via-yellow-300 to-orange-300 bg-clip-text text-transparent">English Blox</h1>
           <span className="text-xs uppercase tracking-widest text-white/50">Speak to survive · {LABEL[difficulty]} · Floor {gameState.level}</span>
         </div>
         <div className="flex items-center gap-1.5">

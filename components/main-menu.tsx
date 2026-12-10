@@ -26,7 +26,7 @@ export function MainMenu({ onStartGame }: MainMenuProps) {
           <div className="inline-flex items-center gap-3 mb-4">
             <Sparkles className="w-10 h-10 text-amber-400 animate-subtle-bounce" />
             <h1 className="text-6xl font-bold bg-gradient-to-r from-amber-200 via-yellow-300 to-amber-200 bg-clip-text text-transparent drop-shadow-lg">
-              Letter Tetris
+              English Blox
             </h1>
             <Sparkles className="w-10 h-10 text-amber-400 animate-subtle-bounce" style={{ animationDelay: "-1s" }} />
           </div>

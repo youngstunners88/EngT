@@ -5,7 +5,7 @@ import { Analytics } from '@vercel/analytics/next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'EngT — Letter Tetris',
+  title: 'English Blox — Speak to Survive',
   description: 'Learn English vocabulary by spelling words with falling letter blocks. An adaptive coach brings back the words you miss.',
   icons: {
     icon: [

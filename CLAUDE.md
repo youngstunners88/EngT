@@ -1,6 +1,6 @@
 # EngT — router for Claude Code
 
-**Word Tower — Speak to Survive.** English-vocabulary falling blocks. Every word is an encounter: Lumen spells it aloud letter by
+**English Blox — Speak to Survive.** English-vocabulary falling blocks. Every word is an encounter: Lumen spells it aloud letter by
 letter, then the player **says it** (Voice Blast, the strongest move), types it (Letter Strike) or spells it on the board (Word Burst)
 before its fuse burns out. Courage, Hype → Fever and boss floors raise the stakes.
 An SM-2 learner model decides which word comes next; a coach briefs the player before each session.

@@ -57,7 +57,7 @@ Media: `node scripts/itch/capture.mjs http://localhost:<dev port>` (needs a dev 
 
 **Description:**
 
-> **Word Tower — Speak to Survive** is a falling-block word game for learners of English, from children to adults.
+> **English Blox — Speak to Survive** is a falling-block word game for learners of English, from children to adults.
 >
 > Lumen spells a word letter by letter. Then you defeat it three ways:
 > - **Say it!** Tap the mic and say the word — the strongest move. (Optional: no mic? Type it.)

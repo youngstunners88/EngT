@@ -154,4 +154,4 @@ afterAll(() => {
   mkdirSync(".telemetry", { recursive: true })
   writeFileSync(".telemetry/sim.jsonl", rows.map((r) => JSON.stringify({ ...r, truth: r.event.type === "resolved" ? trueDifficulty(r.event.wordId) : undefined })).join("\n") + "\n")
   console.log(lines.join("\n"))
-})
+}, 180_000) // the report runs the ROBUST_SEEDS sweep: far past vitest's 10 s hook default on a busy machine

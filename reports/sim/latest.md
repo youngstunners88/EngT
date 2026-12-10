@@ -1,4 +1,4 @@
-# Simulated learners — 2026-12-09
+# Simulated learners — 2026-12-10
 
 8 sessions per persona, real engine + model; Director (Layer 3) vs the old SM-2 picker with neutral knobs.
 

@@ -89,7 +89,7 @@ export function MobileTetrisGame({ difficulty, onBackToMenu, learner }: MobileTe
       <MicDiagnostics speech={g.speech} />
       <header className="relative z-10 h-8 shrink-0 flex items-center justify-between">
         <div className="flex items-baseline gap-1.5">
-          <h1 className="text-lg font-black bg-gradient-to-r from-amber-200 to-orange-300 bg-clip-text text-transparent">Word Tower</h1>
+          <h1 className="text-lg font-black bg-gradient-to-r from-amber-200 to-orange-300 bg-clip-text text-transparent">English Blox</h1>
           <span className="text-[9px] uppercase tracking-widest text-white/45">Floor {gameState.level}</span>
         </div>
         <div className="flex gap-1.5">
