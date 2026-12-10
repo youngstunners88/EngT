@@ -1,6 +1,8 @@
 # distribution/itch/ — single job
 
-Project: **https://youngstunners88.itch.io/english-tetris** (butler target `youngstunners88/english-tetris:html5`).
+Project: **https://youngstunners88.itch.io/english-tetris** (butler target `youngstunners88/english-tetris:html5`; edit page
+`https://itch.io/game/edit/5569874`). Page settings below were filled in 2026-12-10, plus the AI disclosure (graphics, sound,
+text, code: Suno, ElevenLabs/Piper, Stable Diffusion, Claude) and **comments off**. Status: **Draft**.
 
 Everything needed to put EngT on **itch.io** as a free HTML5 game that runs with **no server**: platform rules, the page
 copy, the page settings, the media, and the release checklist. Skill: `engt-itch-release` (`.claude/skills/`).
@@ -16,7 +18,8 @@ away to bring players and teachers in. The value we keep building is the layer a
 - Served in an **iframe from a sub-folder of itch's HTML CDN**: root-absolute URLs (`/…`) break, and a URL that names a folder
   (ends in `/`) answers **403**. So: every asset goes through `asset()` (`lib/static-build.ts`), page links name
   `…/index.html` (`pageHref`), and the build rewrites Next's `/_next/` paths (`scripts/build-itch.mjs`).
-- No microphone guidance in the docs: **test the mic in the uploaded draft**. If the embed blocks it, the game already shows
+- Microphone: itch's embed iframe (`html-classic.itch.zone`) carries `allow="… microphone …"` (seen on our draft,
+  2026-12-10), so the browser asks the player as normal. Still **test a real mic in the draft**. If a browser blocks it, the game already shows
   "Open the game in its own window to use your voice" with a link (`lib/talk-gesture.ts` `micAdvice`, framed case). Typing
   always works.
 - itch gzips html/js/css/wasm automatically. External resources must be HTTPS (we have none).
