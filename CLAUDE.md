@@ -98,3 +98,15 @@ Which tool serves which game need, and the rules, are in **`claude-pack/creative
   (`lib/talk-gesture.ts`). The mic is opened per attempt and closed right after; never record otherwise.
 - **The engine never imports Pixi, GSAP, audio or the learner model.** Fx react to events.
 - Log meaningful changes in `claude-pack/docs/build-log.md` (date, change, reason, files).
+- **Merge PRs as soon as they are clear** (owner's standing rule, 2026-12-10). Don't ask; merge, then report it. A PR is
+  clear when **all** of these hold:
+  1. GitHub says it is open, not a draft, `MERGEABLE` / `CLEAN` (no conflicts), and any CI checks pass.
+  2. On the PR's head: `npm run typecheck`, `npm test` and `npm run sim` are green and `npm run build` passes.
+  3. Its base is `main`, or the PR below it in the stack was merged first. Merge bottom-up, then retarget the next PR
+     to `main` (`gh pr edit N --base main`) and check it again.
+  4. Its body has no unticked box that verifies the PR's own change (e.g. "real-microphone test"). Release steps and
+     owner decisions that don't change the code (itch upload, approving tuning) don't block.
+
+  Use a merge commit (`gh pr merge N --merge`), the same way #1 was merged. Never force-push, never merge a red or
+  conflicted PR, and never use admin bypass. Merging is not publishing: the itch page still goes public only on the
+  owner's word.
