@@ -15,7 +15,7 @@ import type { EncounterState } from "@/hooks/use-encounter"
 import type { SpeechCheckApi } from "@/hooks/use-speech-check"
 import { fuseWarnAt } from "@/lib/engine/adventure"
 import { prefersReducedMotion } from "@/hooks/use-reduced-motion"
-import { Mic, Volume2, Skull } from "lucide-react"
+import { Mic, MicOff, Volume2, Skull } from "lucide-react"
 
 interface Props {
   gameState: GameState
@@ -23,19 +23,24 @@ interface Props {
   typedWord: string
   speech: SpeechCheckApi
   canSpeak: boolean
+  /** Why the mic is disabled right now (a disabled control must say why). */
+  speakBlocked?: string | null
+  /** An open director challenge ("find a 4-letter word in any direction"). */
+  challenge?: string | null
   onListen: () => void
   onTalkStart: () => void
   onTalkStop: () => void
   compact?: boolean
 }
 
-export function EncounterBanner({ gameState, encounter, typedWord, speech, canSpeak, onListen, onTalkStart, onTalkStop, compact = false }: Props) {
+export function EncounterBanner({ gameState, encounter, typedWord, speech, canSpeak, speakBlocked = null, challenge = null, onListen, onTalkStart, onTalkStop, compact = false }: Props) {
   const word = gameState.targetWord.word.toUpperCase()
   const lettersRef = useRef<HTMLDivElement>(null)
   const boss = gameState.boss !== null
   const { fuse } = gameState
   const warn = fuse.left <= fuseWarnAt(fuse.total)
   const listening = speech.status === "listening"
+  const opening = speech.status === "opening"
 
   // Kinetic letters: each revealed letter drops in.
   useLayoutEffect(() => {
@@ -152,6 +157,11 @@ export function EncounterBanner({ gameState, encounter, typedWord, speech, canSp
       <p className={`text-center ${coach ? "text-amber-200" : "text-white/70"} ${compact ? "text-[11px] truncate" : "text-sm leading-snug min-h-[2.5em]"}`}>
         {coach ?? gameState.targetWord.definition}
       </p>
+      {challenge && (
+        <p className={`text-center text-violet-200 font-semibold ${compact ? "text-[10px] truncate" : "text-xs mt-1"}`} data-challenge>
+          ✦ {challenge}
+        </p>
+      )}
 
       {/* The mic moment (desktop: in the banner; phone: the mic lives in the touch pad) */}
       {!compact && (
@@ -163,40 +173,66 @@ export function EncounterBanner({ gameState, encounter, typedWord, speech, canSp
             }}
             onPointerUp={onTalkStop}
             onPointerLeave={onTalkStop}
+            onPointerCancel={onTalkStop}
+            onContextMenu={(e) => e.preventDefault()}
             disabled={!canSpeak}
-            aria-label="Hold to say the word"
-            className={`relative shrink-0 h-16 w-16 rounded-full flex items-center justify-center border-2 transition active:scale-95 disabled:opacity-40 ${
+            aria-label={canSpeak ? (listening ? "Listening: tap to stop" : "Tap or hold to say the word") : `Mic: ${speakBlocked ?? "not ready"}`}
+            title={canSpeak ? undefined : speakBlocked ?? undefined}
+            className={`touch-none select-none relative shrink-0 h-16 w-16 rounded-full flex items-center justify-center border-2 transition active:scale-95 disabled:opacity-40 ${
               listening
                 ? "bg-rose-500 border-rose-200 text-white mic-live"
-                : encounter.phase === "say"
-                  ? "bg-gradient-to-b from-amber-300 to-orange-500 border-amber-100 text-slate-950 mic-call"
-                  : "bg-white/10 border-white/30 text-white"
+                : opening
+                  ? "bg-rose-400/70 border-rose-200 text-white"
+                  : speech.advice
+                    ? "bg-white/10 border-rose-300/60 text-rose-200"
+                    : encounter.phase === "say"
+                      ? "bg-gradient-to-b from-amber-300 to-orange-500 border-amber-100 text-slate-950 mic-call"
+                      : "bg-white/10 border-white/30 text-white"
             }`}
           >
-            <Mic className="w-7 h-7" />
+            {speech.advice ? <MicOff className="w-7 h-7" /> : <Mic className="w-7 h-7" />}
           </button>
           <div className="flex-1 min-w-0">
             {listening ? <Waveform level={speech.level} /> : (
-              <div className="text-sm font-black uppercase tracking-wider text-amber-200">{encounter.phase === "say" ? "Say it! Hold Enter" : "Hold Enter to speak"}</div>
+              <div className="text-sm font-black uppercase tracking-wider text-amber-200">
+                {!canSpeak && speakBlocked ? speakBlocked : opening ? "Opening the mic…" : encounter.phase === "say" ? "Say it! Tap or hold Enter" : "Tap the mic or hold Enter"}
+              </div>
             )}
             <div className="text-xs text-white/55 truncate">
               {listening
-                ? speech.caption || "Listening…"
+                ? speech.caption || (speech.mode === "hold" ? "Listening… let go when you're done" : "Listening… say the word")
                 : speech.status === "checking"
                   ? "Checking…"
                   : heard
                     ? `Heard: “${heard}”`
-                    : speech.permission === "denied"
-                      ? "Mic blocked: allow it in the address bar, or type / spell the word"
+                    : speech.permission === "unknown" && canSpeak
+                      ? "The first time, your browser asks to use the mic: click Allow"
                       : "Say it: Voice Blast · Type it: Strike · Spell it on the board: Burst"}
             </div>
           </div>
         </div>
       )}
-      {compact && (listening || heard || speech.status === "checking") && (
+      {/* Mic problems are impossible to miss: a clear banner, not grey text (denied / no device / busy / unsupported). */}
+      {speech.advice && (
+        <div role="status" className={`mt-2 flex items-start gap-2 rounded-xl border border-rose-300/50 bg-rose-950/70 text-rose-100 ${compact ? "px-2 py-1 text-[10px] leading-tight" : "px-3 py-2 text-xs"}`}>
+          <MicOff className={compact ? "w-3.5 h-3.5 shrink-0 mt-px" : "w-4 h-4 shrink-0 mt-px"} />
+          <span className="min-w-0">
+            {speech.advice}
+            {speech.diag.framed && speech.permission === "denied" && (
+              <>
+                {" "}
+                <a href={typeof window !== "undefined" ? window.location.href : "#"} target="_blank" rel="noopener" className="underline font-bold text-white">
+                  Open in its own window
+                </a>
+              </>
+            )}
+          </span>
+        </div>
+      )}
+      {compact && !speech.advice && (listening || opening || heard || speech.status === "checking") && (
         <div className="mt-0.5 flex items-center gap-2 h-4">
           {listening ? <Waveform level={speech.level} small /> : null}
-          <span className="text-[10px] text-white/60 truncate">{listening ? speech.caption || "Listening…" : speech.status === "checking" ? "Checking…" : `Heard: “${heard}”`}</span>
+          <span className="text-[10px] text-white/60 truncate">{listening ? speech.caption || (speech.mode === "hold" ? "Listening… let go when done" : "Listening… say it") : opening ? "Opening the mic… (click Allow if asked)" : speech.status === "checking" ? "Checking…" : `Heard: “${heard}”`}</span>
         </div>
       )}
     </div>

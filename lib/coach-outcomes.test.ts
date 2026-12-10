@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest"
-import { assignArm, hookHistory, measureHookOutcomes } from "./coach-outcomes"
+import { assignArm, hookHistory, measureHookOutcomes, PROMPT_ARMS } from "./coach-outcomes"
 import type { LearnerEvent } from "@/types/learner"
 
 const r = (word: string, at: number, firstTry: boolean): LearnerEvent => ({
   type: "resolved", at, wordId: word, word, how: "voice", firstTry, latencyMs: 1, fuseLeft: 1, fuseTotal: 1, danger: false, fever: false, boss: false,
 })
 describe("coach outcomes", () => {
-  it("A/B arm is stable per session and uses both arms", () => {
+  it("A/B arm is stable per session and uses every arm", () => {
     expect(assignArm("abc", 3)).toBe(assignArm("abc", 3))
-    const arms = new Set(Array.from({ length: 20 }, (_, i) => assignArm("abc", i)))
-    expect(arms.size).toBe(2)
+    const arms = new Set(Array.from({ length: 30 }, (_, i) => assignArm("abc", i)))
+    expect(arms.size).toBe(PROMPT_ARMS.length)
   })
   it("measures before vs after on the focus words once all were played", () => {
     const events = [r("ocean", 1, false), r("ocean", 2, false), r("ocean", 20, true), r("ocean", 21, true)]

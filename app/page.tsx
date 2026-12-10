@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import { TetrisGame } from "@/components/tetris-game"
 import { MobileTetrisGame } from "@/components/mobile-tetris-game"
 import { MainMenu } from "@/components/main-menu"
+import { MenuMusic } from "@/components/menu-music"
 import { LearnerBriefing } from "@/components/learner-briefing"
 import { useLearner } from "@/hooks/use-learner"
 import { freshBriefing } from "@/lib/mastery"
@@ -47,6 +48,7 @@ export default function Home() {
 
   return (
     <main className="min-h-screen">
+      {screen !== "game" && <MenuMusic />}
       {screen === "menu" && <MainMenu onStartGame={chooseDifficulty} />}
 
       {screen === "briefing" &&

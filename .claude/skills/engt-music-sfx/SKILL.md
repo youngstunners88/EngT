@@ -11,14 +11,18 @@ description: EngT music and sound effects - the background playlist, danger tens
   click is the user gesture browsers require; if autoplay is still blocked it logs `Music autoplay blocked` and the ♪ button works.
 - `setTense(true)` in danger: `playbackRate 1.08` with `preservesPitch = false` (faster + higher = panic).
 - `setDucked(true)` while the announcer talks (volume × 0.35). Wired through `useAnnouncer(music.setDucked)`.
-- Tracks: the owner's own 8 songs in `public/audio/music/track-0..7.mp3` (−16 LUFS, 128 kbps; recorded in `LICENCES.md`).
-  `MUSIC_TRACKS` is generated from the count. To add one:
+- Tracks: the owner's own 11 songs in `public/audio/music/track-0..10.mp3` (≈ −16 LUFS, 128 kbps, tags stripped; recorded in
+  `LICENCES.md`). **Where each plays is data**: `MUSIC` in `use-background-music.ts` (`playlist` = play rotation, `fever` 6,
+  `boss` 7, `calm` 10 "Breathe" = drills + 25 s after lost Courage, `menu` 8 "Soft 3.1" = menu / briefing / Progress via
+  `components/menu-music.tsx`). Tracks stream (`preload="none"`) and go through `asset()` (static itch build). To add one,
+  two-pass loudnorm (measure, then apply with `measured_*` and `linear=true`), then add its index to `MUSIC`:
 
 ```bash
-ffmpeg -i new.mp3 -map_metadata -1 -af loudnorm=I=-16:TP=-1.5:LRA=11 -ar 44100 -ac 2 -b:a 128k public/audio/music/track-8.mp3
+ffmpeg -i new.mp3 -map 0:a -map_metadata -1 -id3v2_version 0 -af loudnorm=I=-16:TP=-1.5:LRA=11 -ar 44100 -ac 2 -b:a 128k public/audio/music/track-11.mp3
 ```
 
-  then change `length: 8` to 9. Keep each ≤ 3.5 MB. Any track that isn't the owner's needs a licence row first.
+  Keep each ≤ 3.5 MB. Never modify the originals. Any track that isn't the owner's needs a licence row first (Suno: only
+  songs made on a paid plan are cleared for the itch release).
 - Better tension (next step): two stems per track (calm / intense) cross-faded by `gameState.danger` and combo, via WebAudio
   `MediaElementAudioSourceNode` (needs same-origin files, so local tracks first).
 

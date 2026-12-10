@@ -52,3 +52,10 @@ export function lookupWord(id: string, fallback?: Partial<WordData>): WordData {
   const w = CATALOG.get(id)
   return w ? { id: w.id, word: w.word, definition: w.definition } : { id, word: fallback?.word ?? "", definition: fallback?.definition ?? "" }
 }
+
+const BY_TEXT = new Map<string, CatalogWord>()
+for (const w of CATALOG.values()) if (!BY_TEXT.has(w.word.toLowerCase())) BY_TEXT.set(w.word.toLowerCase(), w)
+/** A catalog word by its spelling (bonus words: reuse its voice clip and definition when the game knows the word). */
+export function catalogByText(word: string): CatalogWord | undefined {
+  return BY_TEXT.get(word.toLowerCase())
+}

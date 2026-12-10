@@ -24,6 +24,8 @@ export interface Persona {
   quitAfterSurges: number | null
   /** Ability gained per first-try success (real learning during play). */
   learnRate: number
+  /** Places pieces to build real words (bonus words) when it can, instead of only stacking neatly. */
+  bonusHunter?: boolean
 }
 
 export const PERSONAS: Persona[] = [

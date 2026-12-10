@@ -10,11 +10,13 @@ export const FEVER_MS = 10_000
 /** Fever slows gravity by 40%: the drop interval is divided by this. */
 export const FEVER_TIME_SCALE = 0.6
 export const FEVER_POINTS_MULT = 2
-export const HYPE = { correct: 35, close: 10, spelled: 25, loud: 10 } as const
+export const HYPE = { correct: 35, close: 10, spelled: 25, loud: 10, /** a new bonus word: one visible notch */ bonus: 5 } as const
 export const BOSS_EVERY = 3
 export const BOSS_DAMAGE = { voice: 34, word: 12, lines: 5 } as const
 export const SPOKEN_STREAK_FOR_COURAGE = 5
 export const VOICE_BLAST_POINTS = 800
+/** Word Burst read backwards or diagonally: the base burst score × this ("Sharp Eyes"; owner-tunable). */
+export const SHARP_EYES_MULT = 1.25
 export const GLOOM_SURGE_ROWS = 2
 export const HIT_STOP_MS = { voice: 90, quake: 70, boss: 120 } as const
 

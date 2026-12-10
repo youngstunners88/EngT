@@ -1,12 +1,27 @@
 "use client"
 
 import { useCallback, useRef, useState, useEffect } from "react"
+import { asset } from "@/lib/static-build"
 
-// The owner's own tracks, served locally from public/audio/music (works offline, no Vercel).
-// Loudness-normalised to -16 LUFS, 128 kbps. Originals: EngTet 2-6, lit 1, Hard, Recording Apr5 (AddInstrumental).
-const MUSIC_TRACKS = Array.from({ length: 8 }, (_, i) => `/audio/music/track-${i}.mp3`)
-/** Special moments get their own track (owner-tunable): Fever = "Hard" (track-6); boss floors = track-7. */
-const MODE_TRACK = { fever: 6, boss: 7 } as const
+/**
+ * The owner's own tracks, served from public/audio/music (works offline, no server), loudness-normalised to about
+ * −16 LUFS, 128 kbps, tags stripped. Which track plays where is data (owner-tunable), not code:
+ *   0–5   EngTet 2–6, lit 1 · 6 "Hard" (Fever) · 7 Recording Apr5 (boss floors)
+ *   8     "Soft 3.1"  — menu, briefing and Progress (calm, inviting)
+ *   9     "ZULU"      — the main play rotation
+ *   10    "Breathe"   — relief moments: after a Gloom Surge / lost Courage, and during sound drills
+ * (Suno songs 8–10: made on the owner's paid plan, confirmed 2026-12-09 — LICENCES.md.)
+ */
+export const MUSIC = {
+  /** The play rotation, in order. */
+  playlist: [0, 1, 2, 3, 4, 5, 6, 7, 9],
+  fever: 6,
+  boss: 7,
+  calm: 10,
+  menu: 8,
+} as const
+const trackUrl = (i: number) => asset(`/audio/music/track-${i}.mp3`)
+const MODE_TRACK = { fever: MUSIC.fever, boss: MUSIC.boss, calm: MUSIC.calm } as const
 export type MusicMode = "normal" | keyof typeof MODE_TRACK
 
 export interface BackgroundMusicApi {
@@ -26,7 +41,11 @@ export interface BackgroundMusicApi {
   setMode: (mode: MusicMode) => void
 }
 
-export function useBackgroundMusic(initialVolume = 0.3, { autoPlay = false }: { autoPlay?: boolean } = {}): BackgroundMusicApi {
+export function useBackgroundMusic(
+  initialVolume = 0.3,
+  { autoPlay = false, playlist = MUSIC.playlist as readonly number[] }: { autoPlay?: boolean; playlist?: readonly number[] } = {},
+): BackgroundMusicApi {
+  const MUSIC_TRACKS = useRef(playlist.map(trackUrl)).current
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const [isPlaying, setIsPlaying] = useState(false)
   const [currentTrack, setCurrentTrack] = useState(0)
@@ -47,7 +66,8 @@ export function useBackgroundMusic(initialVolume = 0.3, { autoPlay = false }: { 
     const audio = new Audio()
     audio.loop = false
     audio.volume = initialVolume
-    audio.preload = "auto"
+    // Stream, don't preload: the itch download stays small and the first track starts sooner.
+    audio.preload = "none"
     audioRef.current = audio
     audio.src = MUSIC_TRACKS[0]
 
@@ -107,10 +127,10 @@ export function useBackgroundMusic(initialVolume = 0.3, { autoPlay = false }: { 
       a.currentTime = r.time
     } else {
       if (!resumeRef.current) resumeRef.current = { src: a.src, time: a.currentTime }
-      a.src = MUSIC_TRACKS[MODE_TRACK[mode]]
+      a.src = trackUrl(MODE_TRACK[mode])
     }
     ;(a as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = false
-    a.playbackRate = mode === "fever" ? 1.08 : tense ? 1.08 : 1
+    a.playbackRate = mode === "fever" ? 1.08 : mode === "calm" ? 1 : tense ? 1.08 : 1
     if (isPlayingRef.current) a.play().catch(() => undefined)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode])

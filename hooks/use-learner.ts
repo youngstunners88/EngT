@@ -112,7 +112,7 @@ export function useLearner() {
       verdict: "correct" | "close" | "spelled" | "wrong",
       attempts: number,
       engine: string,
-      extra: { heard?: string; latencyMs?: number; loud?: boolean; hintsBefore?: number } = {},
+      extra: { heard?: string; latencyMs?: number; loud?: boolean; hintsBefore?: number; mode?: "tap" | "hold"; browser?: string } = {},
     ) =>
       enqueue((store) =>
         store.appendEvent({
@@ -120,6 +120,7 @@ export function useLearner() {
           // Transcript text only (never audio), trimmed and capped: it is the target attempt, nothing else.
           heard: extra.heard ? extra.heard.slice(0, 60) : undefined,
           latencyMs: extra.latencyMs, loud: extra.loud, attemptIndex: attempts, hintsBefore: extra.hintsBefore,
+          mode: extra.mode, browser: extra.browser,
         }),
       ),
     [enqueue],

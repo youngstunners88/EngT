@@ -4,8 +4,9 @@
  * Progress (E8): the learner's own data, shown back to them. Desktop: a 2×3 grid on one screen. Phone: one panel at a
  * time under a tab bar. Both fit the window with no page scroll; only the grown-up tools scroll inside their panel.
  */
+import { asset, pageHref } from "@/lib/static-build"
 import { useState } from "react"
-import Link from "next/link"
+import { NavLink } from "@/components/nav-link"
 import { ArrowLeft, Flame, Star as StarIcon, Sparkles } from "lucide-react"
 import type { UseLearnerReturn } from "@/hooks/use-learner"
 import { useProgress } from "@/hooks/use-progress"
@@ -29,7 +30,7 @@ export function ProgressScreen({ learner }: { learner: UseLearnerReturn }) {
   // A soft page-turn between views (EngT SFX, synthesised; see ~/creative-hub/sfx/engt/).
   const setPanel = (p: Panel) => {
     if (p !== panel && typeof Audio !== "undefined") {
-      const a = new Audio("/audio/sfx/page-turn.mp3")
+      const a = new Audio(asset("/audio/sfx/page-turn.mp3"))
       a.volume = 0.35
       void a.play().catch(() => undefined)
     }
@@ -41,14 +42,18 @@ export function ProgressScreen({ learner }: { learner: UseLearnerReturn }) {
   return (
     <main className="h-[100dvh] overflow-hidden bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-950 text-white flex flex-col px-4 py-3 md:px-6 md:py-4 print:h-auto print:bg-white print:text-black">
       <header className="flex items-center gap-3 shrink-0 print:hidden">
-        <Link href="/" className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-white/75 hover:text-white hover:bg-white/10" aria-label="Back to the menu">
+        <NavLink href={pageHref("", "progress")} className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-white/75 hover:text-white hover:bg-white/10" aria-label="Back to the menu">
           <ArrowLeft className="w-4 h-4" aria-hidden /> <span className="text-sm">Menu</span>
-        </Link>
+        </NavLink>
         <h1 className="text-lg md:text-xl font-bold bg-gradient-to-r from-amber-200 to-yellow-300 bg-clip-text text-transparent">Your progress</h1>
         <div className="ml-auto flex items-center gap-3 text-sm tabular-nums">
           <span className="inline-flex items-center gap-1 text-amber-200" title="Words you own">
             <StarIcon className="w-4 h-4 fill-amber-300 text-amber-300" aria-hidden /> {view?.ownedCount ?? 0}
             <span className="sr-only">words owned</span>
+          </span>
+          <span className="inline-flex items-center gap-1 text-violet-200" title={view?.bonus.recent.length ? `Words you found on your own: ${view.bonus.recent.join(", ")}` : "Words you found on your own"}>
+            <Sparkles className="w-4 h-4" aria-hidden /> {view?.bonus.count ?? 0}
+            <span className="sr-only">bonus words found</span>
           </span>
           <span className="inline-flex items-center gap-1 text-orange-200" title={`Best streak: ${view?.streak.best ?? 0} days`}>
             <Flame className="w-4 h-4" aria-hidden /> {view?.streak.current ?? 0}
@@ -89,7 +94,7 @@ export function ProgressScreen({ learner }: { learner: UseLearnerReturn }) {
               <ul className="flex justify-center gap-4 pt-1 text-sm tabular-nums" aria-label="Medals">
                 {([["bronze", 2, 3, "learning"], ["silver", 4, 4, "owned"], ["gold", 5, 5, "mastered"]] as const).map(([tier, lo, hi, label]) => (
                   <li key={tier} className="flex items-center gap-1.5" title={`${label}: mastery ${lo === hi ? lo : `${lo}–${hi}`} of 5`}>
-                    <img src={`/art/trophies/${tier}.webp`} alt="" width={28} height={28} className="w-7 h-7" />
+                    <img src={asset(`/art/trophies/${tier}.webp`)} alt="" width={28} height={28} className="w-7 h-7" />
                     <span className="font-semibold">{view.stars.filter((s) => s.mastery >= lo && s.mastery <= hi).length}</span>
                     <span className="sr-only">{label}</span>
                   </li>

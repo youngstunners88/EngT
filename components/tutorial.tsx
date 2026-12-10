@@ -11,16 +11,17 @@ import type { AnnouncerApi } from "@/hooks/use-announcer"
 import type { AudioFunctions } from "@/hooks/use-audio"
 import { Lumen, Snag } from "./cast/characters"
 import { Mic, SkipForward, Check } from "lucide-react"
+import { primeMicrophone } from "@/hooks/use-speech-check"
 
 const STEPS = [
   { line: "tut-1", text: "Words spoken aloud are light. The Gloom hates light.", ms: 5200 },
   { line: "tut-2", text: "Listen: I spell it, then you say it.", ms: 4600, demo: "CAT" },
-  { line: "tut-3", text: "Hold Enter or the mic and SAY IT. Speaking hits hardest.", ms: 5600, mic: true },
+  { line: "tut-3", text: "Tap the mic (or hold Enter) and SAY IT. Speaking hits hardest.", ms: 5600, mic: true },
   { line: "tut-4", text: "Snag sets snares. Clear their line before they spring.", ms: 5600, snag: true },
   { line: "tut-5", text: "No mic? Type it, or spell it on the board. Go!", ms: 4200 },
 ] as const
 
-export function Tutorial({ announcer, audio, onDone }: { announcer: AnnouncerApi; audio: AudioFunctions; onDone: () => void }) {
+export function Tutorial({ announcer, audio, onDone, onPrimeMic }: { announcer: AnnouncerApi; audio: AudioFunctions; onDone: () => void; onPrimeMic?: () => Promise<string> }) {
   const [step, setStep] = useState(0)
   const [mic, setMic] = useState<"idle" | "ok" | "denied">("idle")
   const [demo, setDemo] = useState(0)
@@ -63,13 +64,8 @@ export function Tutorial({ announcer, audio, onDone }: { announcer: AnnouncerApi
   }, [announcer, onDone])
 
   const askMic = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      stream.getTracks().forEach((t) => t.stop())
-      setMic("ok")
-    } catch {
-      setMic("denied")
-    }
+    const p = onPrimeMic ? await onPrimeMic() : await primeMicrophone()
+    setMic(p === "granted" ? "ok" : "denied")
   }
 
   return (
@@ -88,7 +84,7 @@ export function Tutorial({ announcer, audio, onDone }: { announcer: AnnouncerApi
         )}
         {"mic" in s && (
           <div className="mt-3">
-            <p className="text-xs text-white/60">Your browser will ask for the microphone. It only listens while you hold the button. Nothing is recorded or kept.</p>
+            <p className="text-xs text-white/60">Your browser will ask for the microphone. It only listens while you are saying the word. Nothing is recorded or kept.</p>
             <button onClick={askMic} className="mt-3 inline-flex items-center gap-2 rounded-full bg-gradient-to-b from-amber-300 to-orange-500 px-5 py-2.5 font-black text-slate-950 active:scale-95">
               {mic === "ok" ? <Check className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
               {mic === "ok" ? "Mic ready" : mic === "denied" ? "Mic blocked: type instead" : "Allow mic"}

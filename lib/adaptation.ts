@@ -46,6 +46,15 @@ export const DEFAULT_BOUNDS: DirectorBounds = {
 
 /** Extra margin needed to move the knobs the opposite way from the last change (hysteresis against see-sawing). */
 export const REVERSAL_MARGIN = 0.07
+/** The harder ladder never pushes more than this many knobs above neutral at once. */
+export const MAX_PRESSURE_KNOBS = 2
+/** Encounters after a drill during which the fuse never tightens. */
+export const DRILL_CALM = 6
+
+/** How many knobs are set harder than neutral (shorter fuse, harder words, more snares, faster blocks). */
+export function pressureKnobs(t: Tune): number {
+  return Number(t.fuseDelta < 0) + Number(t.tierShift > 0) + Number(t.snareMult > 1) + Number(t.gravityScale > 1)
+}
 
 export const NEUTRAL_TUNE: Tune = { fuseDelta: 0, snareMult: 1, gravityScale: 1, tierShift: 0 }
 
@@ -64,15 +73,26 @@ export interface DirectorState {
   recent: string[]
   /** Latest reasons, newest first (debug overlay, coach, Progress). */
   log: Reason[]
+  /**
+   * A bonus-word challenge offered to a strong player instead of more pressure ("find a 4-letter word in any
+   * direction"). Earned challenge, not imposed difficulty. Cleared by the bridge when met (or replaced).
+   */
+  challenge?: Challenge | null
+}
+
+export interface Challenge {
+  /** Minimum length of the bonus word that completes it. */
+  minLen: number
+  text: string
 }
 
 export interface Reason {
-  kind: "word" | "knob" | "drill" | "tone" | "hint"
+  kind: "word" | "knob" | "drill" | "tone" | "hint" | "challenge"
   text: string
 }
 
 export function initialDirector(): DirectorState {
-  return { tune: { ...NEUTRAL_TUNE }, sinceChange: 99, lastDir: 0, sinceDrill: 99, recent: [], log: [] }
+  return { tune: { ...NEUTRAL_TUNE }, sinceChange: 99, lastDir: 0, sinceDrill: 99, recent: [], log: [], challenge: null }
 }
 
 const clamp = (n: number, [lo, hi]: [number, number]) => Math.max(lo, Math.min(hi, n))
@@ -103,6 +123,9 @@ export function adjustKnobs(state: DirectorState, model: LearnerModel, bounds = 
     why = `you got ${pct}% first try lately: time for a little more challenge`
   }
   if (dir === 0) return { state: next, reason: null }
+  // A reversal (easier → harder or back) waits twice the cooldown: a borderline player sat near the band edge
+  // otherwise see-saws (sim, 2026-12-09: the average learner reached 5 flip-flops once bursts could read 8 ways).
+  if (state.lastDir !== 0 && dir !== state.lastDir && next.sinceChange <= bounds.cooldown * 2) return { state: next, reason: null }
 
   const t = { ...state.tune }
   let text = ""
@@ -114,15 +137,27 @@ export function adjustKnobs(state: DirectorState, model: LearnerModel, bounds = 
     else if (t.fuseDelta < bounds.fuseDelta[1]) { t.fuseDelta += 1; text = `Fuse +1 piece because ${why}.` }
     else if (t.gravityScale > bounds.gravityScale[0]) { t.gravityScale = round2(clamp(t.gravityScale - 0.05, bounds.gravityScale)); text = `Blocks fall a little slower because ${why}.` }
   } else {
-    // Harder ladder: take help away first (gravity, snares, easier words, extra fuse), then add challenge.
+    // Harder ladder, gentler since 2026-12-09 (sim: the advanced persona was pushed to fuse −2, harder words, snares ×1.4
+    // and gravity ×1.15 at once → 16 timeouts). Take help away first; then add at most TWO pressure knobs above neutral,
+    // one step at a time. Beyond that, strong players earn challenge through bonus-word challenges, not more pressure.
+    // During a drill (and just after) the fuse never tightens: a drill should feel like a gift, not a penalty.
+    const drilling = state.sinceDrill < DRILL_CALM
+    const pressure = pressureKnobs(t)
     if (t.gravityScale < 1) { t.gravityScale = round2(clamp(t.gravityScale + 0.05, bounds.gravityScale)); text = `Blocks back up to speed because ${why}.` }
     else if (t.snareMult < 1) { t.snareMult = round2(clamp(t.snareMult + 0.2, bounds.snareMult)); text = `Snares return because ${why}.` }
     else if (t.tierShift < 0) { t.tierShift += 1; text = `Back to your own word list because ${why}.` }
-    else if (t.fuseDelta > 0) { t.fuseDelta -= 1; text = `Fuse −1 piece because ${why}.` }
-    else if (t.tierShift < bounds.tierShift[1]) { t.tierShift += 1; text = `Some harder words mixed in because ${why}.` }
-    else if (t.fuseDelta > bounds.fuseDelta[0]) { t.fuseDelta -= 1; text = `Fuse −1 piece because ${why}.` }
-    else if (t.snareMult < bounds.snareMult[1]) { t.snareMult = round2(clamp(t.snareMult + 0.2, bounds.snareMult)); text = `More snares because ${why}.` }
-    else if (t.gravityScale < bounds.gravityScale[1]) { t.gravityScale = round2(clamp(t.gravityScale + 0.05, bounds.gravityScale)); text = `Blocks fall a little faster because ${why}.` }
+    else if (t.fuseDelta > 0 && !drilling) { t.fuseDelta -= 1; text = `Fuse −1 piece because ${why}.` }
+    else if (pressure >= MAX_PRESSURE_KNOBS || drilling) {
+      // Capped (or drilling): offer a bonus-word challenge instead — strong players earn challenge, they aren't pushed.
+      if (!drilling && !state.challenge) {
+        const challenge: Challenge = { minLen: 4, text: "Challenge: find a 4-letter word in any direction" }
+        const reason: Reason = { kind: "challenge", text: `${challenge.text}, because ${why}.` }
+        return { state: { ...next, sinceChange: 0, lastDir: 1, challenge }, reason }
+      }
+    }
+    else if (t.tierShift < bounds.tierShift[1] && t.tierShift === 0) { t.tierShift += 1; text = `Some harder words mixed in because ${why}.` }
+    else if (t.fuseDelta === 0 && !drilling && bounds.fuseDelta[0] < 0) { t.fuseDelta -= 1; text = `Fuse −1 piece because ${why}.` }
+    else if (t.snareMult === 1 && bounds.snareMult[1] > 1) { t.snareMult = round2(clamp(t.snareMult + 0.2, bounds.snareMult)); text = `More snares because ${why}.` }
   }
   if (!text) return { state: next, reason: null } // already at the bound
   const reason: Reason = { kind: "knob", text }

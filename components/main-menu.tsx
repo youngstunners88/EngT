@@ -1,8 +1,9 @@
 "use client"
 
+import { pageHref } from "@/lib/static-build"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import Link from "next/link"
+import { NavLink } from "@/components/nav-link"
 import { Sparkles, BookOpen, Zap, Crown, Star } from "lucide-react"
 
 interface MainMenuProps {
@@ -25,19 +26,19 @@ export function MainMenu({ onStartGame }: MainMenuProps) {
           <div className="inline-flex items-center gap-3 mb-4">
             <Sparkles className="w-10 h-10 text-amber-400 animate-subtle-bounce" />
             <h1 className="text-6xl font-bold bg-gradient-to-r from-amber-200 via-yellow-300 to-amber-200 bg-clip-text text-transparent drop-shadow-lg">
-              Letter Tetris
+              English Blox
             </h1>
             <Sparkles className="w-10 h-10 text-amber-400 animate-subtle-bounce" style={{ animationDelay: "-1s" }} />
           </div>
           <p className="text-xl text-purple-200/80 font-light tracking-wide">
             Master English vocabulary through the art of falling letters
           </p>
-          <Link
-            href="/progress"
+          <NavLink
+            href={pageHref("progress")}
             className="mt-4 inline-flex items-center gap-2 rounded-full border border-amber-300/30 bg-amber-300/10 px-4 py-1.5 text-sm font-medium text-amber-100 hover:bg-amber-300/20"
           >
             <Star className="w-4 h-4 fill-amber-300 text-amber-300" aria-hidden /> Your progress
-          </Link>
+          </NavLink>
         </div>
 
         {/* Difficulty Cards */}

@@ -6,6 +6,7 @@ import type { Difficulty, LearnerProfile, LearnerSummary } from "@/types/learner
 import { emptyModel, playerSignals } from "./learner-model"
 import { assignArm, hookHistory } from "./coach-outcomes"
 import { tipFor } from "./phonetics"
+import { bonusSummary } from "./progress"
 
 export interface BriefingRequest {
   difficulty: Difficulty
@@ -25,6 +26,8 @@ export interface BriefingRequest {
   weakLetters: string[]
   hooksWorked: string[]
   hooksDidnt: string[]
+  /** v3.1 · bonus words the player found on their own, most recent distinct, ≤ 5 (already blocklist-filtered). */
+  bonusWordsFound: string[]
 }
 
 export function buildBriefingRequest(difficulty: Difficulty, summary: LearnerSummary, profile: LearnerProfile): BriefingRequest {
@@ -47,5 +50,6 @@ export function buildBriefingRequest(difficulty: Difficulty, summary: LearnerSum
     weakLetters: sig.weakLetters.slice(0, 3).map((l) => l.letter),
     hooksWorked: hooks.worked.slice(0, 5),
     hooksDidnt: hooks.didnt.slice(0, 5),
+    bonusWordsFound: bonusSummary(profile.recentEvents).recent.slice(0, 5),
   }
 }

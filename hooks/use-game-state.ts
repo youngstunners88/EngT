@@ -9,6 +9,7 @@ import { useState, useEffect, useCallback, useRef } from "react"
 import type { GameState, WordData } from "@/types/game"
 import { WORD_LISTS } from "@/data/words"
 import * as R from "@/lib/engine/rules"
+import { isBonusWord, loadBonusDictionary } from "@/lib/bonus-dictionary"
 import { FEVER_MS, FEVER_TIME_SCALE, summonMs } from "@/lib/engine/adventure"
 
 function randomWord(diff: R.Difficulty, exclude: WordData[]): WordData {
@@ -47,10 +48,14 @@ export function useGameState(difficulty: R.Difficulty, options: UseGameStateOpti
     difficulty,
     pickWord: (ex) => pickWordRef.current?.(ex) ?? randomWord(difficulty, ex),
     tune: () => tuneRef.current?.() ?? { fuseDelta: 0, snareMult: 1 },
+    // Bonus words: the lazily-loaded, blocklist-filtered dictionary (false until it has loaded).
+    isBonusWord,
   })
   depsRef.current.difficulty = difficulty
 
   const [gameState, setGameState] = useState<GameState>(() => R.initialState(depsRef.current))
+  // Load the bonus-word dictionary once play has started (it is ~90 KB; never on the menu).
+  useEffect(() => void loadBonusDictionary(), [])
 
   const lastDropRef = useRef(Date.now())
   /** Hit-stop: gravity holds while > 0. */
@@ -217,6 +222,21 @@ export function useGameState(difficulty: R.Difficulty, options: UseGameStateOpti
     const t = setTimeout(() => update((s) => ({ ...s, showWordAnimation: false })), 2000)
     return () => clearTimeout(t)
   }, [gameState.showWordAnimation, update])
+
+  // Dev / playtest only: stage a board. window.__engtBoard({ 19: "CA........" }, "T") puts those letters on the board and
+  // makes the falling piece a single "T" block above column `col` (default: first empty column of the bottom row).
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production") return
+    const w = window as unknown as { __engtBoard?: (rows: Record<number, string>, letter?: string, col?: number) => void }
+    w.__engtBoard = (rows, letter = "Q", col) =>
+      update((s) => {
+        const board = R.emptyBoard()
+        for (const [r, text] of Object.entries(rows)) text.split("").forEach((ch, c) => ch !== "." && (board[+r][c] = { letter: ch, color: "bg-sky-500" }))
+        const c = col ?? Math.max(0, board[19].findIndex((x) => x === null))
+        return { ...s, board, currentPiece: { row: 0, col: c, color: "bg-amber-400", size: 1, blocks: [{ row: 0, col: 0, letter }] } }
+      })
+    return () => void delete w.__engtBoard
+  }, [update])
 
   return {
     gameState,
