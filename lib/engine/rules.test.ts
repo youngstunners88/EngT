@@ -31,17 +31,38 @@ describe("rules", () => {
     expect(s.events[0].type).toBe("word-summoned")
   })
 
-  it("saying the word is a Voice Blast: clears more, pays more, fills hype, next encounter", () => {
-    let s = withBoard(R.initialState(deps()), { 19: "CATQQQQQ.Q", 18: "AT........", 12: "T........." })
+  it("saying the word banks speaking points and fills hype, but the word and its cells stay", () => {
+    let s = withBoard(R.initialState(deps()), { 19: "CATQQQQQ.Q", 18: "AT........" })
+    const board = s.board
     s = R.speak(s, "correct", deps([FISH]))
     const blast = s.events.find((e) => e.type === "voice-blast")!
-    expect(blast.count).toBe(6) // C A T + A T + T (bottom half)
+    expect(blast.points).toBe(300) // 3 letters × 100
     expect(blast.freezeMs).toBeGreaterThan(0)
+    expect(s.board).toBe(board) // nothing leaves the board
     expect(s.hype).toBe(35)
-    expect(s.score).toBe(800)
-    expect(s.wordSeq).toBe(2)
+    expect(s.speakPoints).toBe(300)
+    expect(s.score).toBe(300)
+    expect(s.said).toBe("spoken")
+    expect(s.wordSeq).toBe(1) // same encounter: still has to be built
+    expect(s.targetWord).toEqual(CAT)
+    expect(s.history).toHaveLength(0)
+    // Paid once per encounter.
+    expect(R.speak(s, "correct", deps())).toBe(s)
+    // Building it afterwards resolves it, marked as said; nothing is shown as missed.
+    s = R.typed(s, deps([FISH]))
+    expect(s.history[0]).toMatchObject({ how: "typed", said: "spoken", word: "cat" })
+    expect(s.events.some((e) => e.type === "speak-missed")).toBe(false)
+    expect(s.said).toBeNull()
     expect(s.targetWord).toEqual(FISH)
-    expect(s.history[0]).toMatchObject({ how: "spoken", word: "cat" })
+  })
+
+  it("a word built without being said shows the speaking points that slipped away", () => {
+    let s = withBoard(R.initialState(deps()), { 19: "CATQQQQQ.Q" })
+    s = R.typed(s, deps([FISH]))
+    const missed = s.events.find((e) => e.type === "speak-missed")!
+    expect(missed.points).toBe(300)
+    expect(s.speakMissed).toBe(300)
+    expect(s.speakPoints).toBe(0)
   })
 
   it("typing pays less and does not fill hype", () => {
@@ -54,15 +75,16 @@ describe("rules", () => {
 
   it("three spoken words tip into Fever, which doubles points", () => {
     let s = R.initialState(deps())
-    s = R.speak(s, "correct", deps())
-    s = R.speak(s, "correct", deps())
+    const sayAndType = (st: GameState) => R.typed(R.speak(st, "correct", deps()), deps())
+    s = sayAndType(s)
+    s = sayAndType(s)
     expect(s.fever).toBe(false)
     s = R.speak(s, "correct", deps())
     expect(s.fever).toBe(true)
     expect(s.hype).toBe(0)
     const before = s.score
     s = R.typed(s, deps())
-    expect(s.score - before).toBe(500 * 4 * 2)
+    expect(s.score - before).toBe(500 * 3 * 2)
     expect(R.endFever(s).fever).toBe(false)
   })
 
@@ -73,7 +95,7 @@ describe("rules", () => {
     expect(s.events.at(-1)?.type).toBe("speech-close")
   })
 
-  it("the fuse burns per piece, warns, then a Gloom Surge costs a heart and misses the word", () => {
+  it("the fuse burns per piece, warns, then runs out with no penalty: the word comes back later", () => {
     let s = R.initialState(deps())
     const types: string[] = []
     for (let i = 0; i < 10; i++) {
@@ -81,12 +103,26 @@ describe("rules", () => {
       types.push(...s.events.map((e) => e.type))
     }
     expect(types).toContain("fuse-warning")
-    expect(types).toContain("gloom-surge")
-    expect(s.courage).toBe(2)
+    expect(types).toContain("fuse-out")
+    expect(types).toContain("speak-missed")
+    expect(types).not.toContain("gloom-surge")
+    expect(types).not.toContain("courage-lost")
+    expect(s.courage).toBe(3)
+    expect(s.speakMissed).toBe(300)
     expect(s.history.at(-1)).toMatchObject({ how: "missed", word: "cat" })
     expect(s.comeback).toEqual(CAT)
     expect(s.wordSeq).toBe(2)
-    expect(s.board[19].filter((c) => c?.kind === "junk").length).toBe(9)
+    expect(s.board.flat().some((c) => c?.kind === "junk")).toBe(false)
+  })
+
+  it("a fuse running out after the word was said keeps the speaking points and counts as spoken", () => {
+    let s = R.speak({ ...R.initialState(deps()), fuse: { left: 1, total: 10 } }, "correct", deps())
+    s = R.lockPiece(dot(s, 0, 0), deps([FISH]))
+    expect(s.speakPoints).toBe(300)
+    expect(s.speakMissed).toBe(0)
+    expect(s.events.some((e) => e.type === "speak-missed")).toBe(false)
+    expect(s.history.at(-1)).toMatchObject({ how: "spoken", word: "cat" })
+    expect(s.comeback).toBeNull()
   })
 
   it("the missed word comes back after the next one", () => {
@@ -96,22 +132,24 @@ describe("rules", () => {
     expect(s.comeback).toBeNull()
   })
 
-  it("losing the last heart ends the run", () => {
+  it("only a buried stack ends the run: timeouts never do", () => {
     let s = { ...R.initialState(deps()), courage: 1, fuse: { left: 1, total: 10 } }
-    s = R.lockPiece(dot(s, 0, 0), deps())
-    expect(s.gameOver).toBe(true)
-    expect(s.endReason).toBe("courage")
+    for (let i = 0; i < 40; i++) {
+      s = R.lockPiece(dot(s, 0, i % 10), deps())
+      expect(s.gameOver).toBe(false)
+    }
   })
 
-  it("a snare springing in danger costs courage", () => {
+  it("a snare springing in danger raises the floor but costs no courage", () => {
     let s = withBoard(R.initialState(deps()), { 6: "Q........." })
     s = { ...s, danger: true }
     s = R.lockPiece(dot(s, 0, 5, "Q", "snare"), deps())
-    expect(s.courage).toBe(2)
-    expect(s.events.map((e) => e.type)).toContain("courage-lost")
+    expect(s.courage).toBe(3)
+    expect(s.events.map((e) => e.type)).toContain("snare")
+    expect(s.events.map((e) => e.type)).not.toContain("courage-lost")
   })
 
-  it("boss floors: spawn with a long word, voice hits for 34, defeat bursts junk and heals", () => {
+  it("boss floors: spawn with a long word, voice hits for 34, defeat bursts junk", () => {
     let s = { ...R.initialState(deps()), level: 2, wordsCompleted: 4, lines: 0, courage: 2 }
     s = R.typed(s, deps()) // 5 words → level 2 still ((0+10)/10)+1 = 2
     s = { ...s, wordsCompleted: 9 }
@@ -124,13 +162,12 @@ describe("rules", () => {
     s = { ...s, board: s.board.map((row) => row.map((c) => (c ? { ...c, kind: "junk" as const } : c))) }
     s = R.speak(s, "correct", deps())
     expect(s.boss?.hp).toBe(66)
-    s = R.speak(s, "correct", deps())
-    s = R.speak(s, "correct", deps())
+    s = R.speak({ ...s, said: null }, "correct", deps())
+    s = R.speak({ ...s, said: null }, "correct", deps())
     expect(s.boss).toBeNull()
     expect(s.events.map((e) => e.type)).toContain("boss-defeated")
     expect(s.lastBossFloor).toBe(3)
     expect(s.realm).toBe(1)
-    expect(s.courage).toBe(3)
   })
 
   it("rotation kicks off the wall instead of failing", () => {

@@ -13,7 +13,7 @@ import { NextPiece, Stat } from "./arena-hud"
 import { EncounterBanner } from "./encounter-banner"
 import { DirectorOverlay } from "./director-overlay"
 import { MicDiagnostics } from "./mic-diagnostics"
-import { BossBar, CourageHearts, Heat, HypeMeter, WordBook } from "./stakes-hud"
+import { BossBar, Heat, HypeMeter, SpeakBank, WordBook } from "./stakes-hud"
 import { BoardCast, LumenPanel } from "./cast/cast-stage"
 import { FxCanvas } from "./fx-canvas"
 import { Tutorial } from "./tutorial"
@@ -182,8 +182,8 @@ export function TetrisGame({ difficulty, onBackToMenu, learner }: TetrisGameProp
           </div>
           <div className="rounded-2xl border border-white/10 bg-slate-950/60 backdrop-blur-md p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] uppercase tracking-widest text-white/45">Courage</span>
-              <CourageHearts courage={gameState.courage} />
+              <span className="text-[10px] uppercase tracking-widest text-white/45">Speaking</span>
+              <SpeakBank gameState={gameState} />
             </div>
             <HypeMeter hype={gameState.hype} fever={gameState.fever} />
             <Heat gameState={gameState} />

@@ -51,7 +51,8 @@ export interface FxState {
   /** Camera punch (arena wrapper), 0..1 strength. */
   punch: { key: number; power: number } | null
   /** Letters flying from the board / banner into the Word Book. */
-  fly: { key: number; word: string; how: "spoken" | "spelled" | "typed" | "burst" } | null
+  /** Letters flying to the bank / Word Book. `cells`: start from these board cells (bonus words lift off the board). */
+  fly: { key: number; word: string; how: "spoken" | "spelled" | "typed" | "burst" | "bonus"; cells?: { row: number; col: number }[] } | null
   /** Which cast member reacts and how (cheer / taunt / hurt …), for the SVG rigs. */
   mood: { key: number; cast: CastKey; mood: CastMood } | null
   /** A line swept along a word found on the board (cells in spelling order), e.g. a diagonal Word Burst or a bonus word. */
@@ -101,6 +102,8 @@ const PRIORITY: Record<GameEvent["type"], number> = {
   "fever-end": 3,
   "speech-close": 1,
   "word-summoned": 0,
+  "speak-missed": 0,
+  "fuse-out": 2,
   redemption: 10,
   snare: 9,
   defused: 8,
@@ -140,9 +143,15 @@ function cueFor(e: GameEvent): Cue | null {
   const r = (prefix: string) => pick(linesWithPrefix(prefix)).id
   switch (e.type) {
     case "voice-blast":
-      return { lineId: r("perfect-"), title: `Voice Blast +${e.points ?? 0}`, tone: "white", thenWordId: e.wordId, suffix: (e.word ?? "").toUpperCase() }
+      return { lineId: r("speak-bank-"), title: `Speaking +${e.points ?? 0}`, tone: "white", thenWordId: e.wordId, suffix: (e.word ?? "").toUpperCase() }
     case "spell-cast":
-      return { lineId: "spellcast-1", title: `Spell-Cast +${e.points ?? 0}`, tone: "cyan", thenWordId: e.wordId, suffix: (e.word ?? "").toUpperCase() }
+      return { lineId: "spellcast-1", title: `Speaking +${e.points ?? 0}`, tone: "cyan", thenWordId: e.wordId, suffix: (e.word ?? "").toUpperCase() }
+    case "fuse-out":
+      return { lineId: r("timeup-"), title: "Time's up", tone: "cyan" }
+    case "bonus-word": {
+      const known = e.word ? catalogByText(e.word) : undefined
+      return { lineId: r("bonus-"), title: `You built ${(e.word ?? "").toUpperCase()}! +${e.points ?? 0}`, tone: "violet", thenWordId: known?.id, suffix: (e.word ?? "").toUpperCase() }
+    }
     case "gloom-surge":
       return { lineId: r("surge-"), title: "Gloom Surge", tone: "red" }
     case "courage-lost":
@@ -306,6 +315,13 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
           if (e.word) setFly({ key: e.id, word: e.word, how: "spelled" })
           feel("light", "cheer", 8)
           break
+        case "speak-missed":
+          // Never a punishment: just the points that could have been, shown once, gently.
+          later(() => popup(`Say it next time: +${e.points ?? 0} speaking`, "white", true), 500)
+          break
+        case "fuse-out":
+          feel("light", "talk", 3)
+          break
         case "gloom-surge":
           bump(3)
           flashTone = "red"
@@ -437,11 +453,24 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
           if (e.cells?.length) sweep({ key: e.id, cells: e.cells.map(({ row, col }) => ({ row, col })), tone: "violet", label: w }, 1400)
           const known = e.word ? catalogByText(e.word) : undefined
           popup(`${w}! +${e.points ?? 0}`, "violet")
+          // The word's letters lift off the board and fly to the Word Book (unless the target word is flying this batch).
+          if (e.cells?.length && !fresh.some((o) => o.type === "word-burst" || o.type === "letter-strike" || o.type === "voice-blast" || o.type === "spell-cast")) {
+            setFly({ key: e.id, word: e.word ?? w, how: "bonus", cells: e.cells.map(({ row, col }) => ({ row, col })) })
+          }
           if (known?.definition) later(() => popup(known.definition.length > 40 ? known.definition.slice(0, 39) + "…" : known.definition, "white", true), 200)
-          sfx(() => audio.playGem())
-          // Spoken only when nobody else is talking: bonus words are frequent (~1 per 4 pieces) and never talk over Lumen.
-          if (e.word && announcer.enabled && !announcer.speaking) later(() => (known ? announcer.sayWord(known.id, 5) : speakWordText(e.word!)), 250)
-          feel("light", "cheer", 6)
+          boom(e, "violet", 0.7, true)
+          sfx(() => {
+            audio.playGem()
+            audio.playCrowd(0.5)
+          })
+          // Always congratulated and said aloud. When it owns the callout, Lumen's line carries the word clip; otherwise
+          // (or for words with no clip) the word is said once the louder event has had its moment.
+          if (e.word && announcer.enabled) {
+            const isTop = fresh.every((o) => o === e || PRIORITY[o.type] <= PRIORITY["bonus-word"])
+            if (!isTop) later(() => (known ? announcer.sayWord(known.id, 5) : speakWordText(e.word!)), 1800)
+            else if (!known) later(() => speakWordText(e.word!), 1300)
+          }
+          feel("light", "cheer", 8)
           break
         }
         case "bonus-again":
@@ -461,7 +490,7 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
         case "relief":
           break
       }
-      if (e.points && e.type !== "crash" && e.type !== "sharp-eyes" && e.type !== "bonus-word") popup(`+${e.points}`, e.type === "redemption" ? "white" : e.type === "combo" ? "violet" : "gold")
+      if (e.points && e.type !== "crash" && e.type !== "sharp-eyes" && e.type !== "bonus-word" && e.type !== "speak-missed") popup(`+${e.points}`, e.type === "redemption" ? "white" : e.type === "combo" ? "violet" : "gold")
     }
 
     const top = [...fresh].sort((a, b) => PRIORITY[b.type] - PRIORITY[a.type])[0]

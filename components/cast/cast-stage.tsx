@@ -4,8 +4,8 @@
  * Where the cast lives around the board. Presentational: reads the announcer (who is talking, amplitude)
  * and the fx mood cue; changes nothing.
  *
- *   BoardCast  — overlays inside the board box (both shells): the Gloom's fog and eyes rising from the floor
- *                (full face on boss floors), Snag popping from the right edge, Glint zipping in, Rumble on the
+ *   BoardCast  — overlays around the board box (both shells): the Gloom in the pit below the rows (fog and a face
+ *                that swells with menace), Snag popping from the right edge, Glint zipping in, Rumble on the
  *                frame, and on phones a small Lumen portrait that pops when she talks.
  *   LumenPanel — Lumen's big portrait for the desktop left column.
  */
@@ -45,12 +45,16 @@ export function BoardCast({ gameState, announcer, fx, compact = false }: { gameS
 
   return (
     <div className="absolute inset-0 pointer-events-none overflow-visible z-20">
-      {/* The Gloom: fog from the floor, taller in danger, a full face on boss floors */}
-      <div
-        className="absolute inset-x-[-6%] bottom-[-3%] transition-[height,opacity] duration-700 ease-out mix-blend-lighten"
-        style={{ height: boss ? "46%" : gameState.danger ? "32%" : `${14 + menace * 18}%`, opacity: 0.7 + menace * 0.3 }}
-      >
-        <Gloom talking={gloomTalking} level={announcer.level} mood={moodFor("stack", mood)} menace={menace} className="w-full h-full gloom-drift" />
+      {/* The Gloom lives in the pit BELOW the board (never over the rows): fog across the pit, its face peering up.
+          It swells with menace (danger, a burning fuse, boss floors) but stays under the floor line. */}
+      <div className="board-pit overflow-visible">
+        <div className="gloom-pit-fog absolute inset-x-[-8%] inset-y-0" style={{ opacity: 0.45 + menace * 0.55 }} />
+        <div
+          className="absolute left-1/2 bottom-0 h-full transition-transform duration-700 ease-out"
+          style={{ transform: `translateX(-50%) scale(${boss ? 1.5 : 1.1 + menace * 0.35})`, transformOrigin: "50% 100%", aspectRatio: "200 / 120" }}
+        >
+          <Gloom talking={gloomTalking} level={announcer.level} mood={moodFor("stack", mood)} menace={menace} className="w-full h-full gloom-drift" />
+        </div>
       </div>
 
       {/* Snag pops out of the right edge */}

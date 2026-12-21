@@ -75,7 +75,7 @@ export function RunSummary({ gameState, announcer, onRestart, onReview, compact 
     return () => void delete w.__engtReviewSay
   }, [mode, simulate])
 
-  const headline = gameState.endReason === "courage" ? "Courage lost" : "Buried"
+  const headline = "Buried"
   const found = gameState.bonusFinds.filter((f) => !f.repeat).map((f) => f.word)
 
   return (
@@ -95,12 +95,14 @@ export function RunSummary({ gameState, announcer, onRestart, onReview, compact 
               </div>
             )}
             <div className="mt-3 grid grid-cols-3 gap-1.5 text-[clamp(10px,3.2cqw,13px)]">
-              <Tile label="Spoken" value={count("spoken") + count("spelled")} tone="text-amber-300" icon={<Mic className="w-3.5 h-3.5" />} />
+              <Tile label="Spoken" value={h.filter((x) => x.how === "spoken" || x.how === "spelled" || x.said).length} tone="text-amber-300" icon={<Mic className="w-3.5 h-3.5" />} />
               <Tile label="Typed / burst" value={count("typed") + count("burst")} tone="text-sky-300" icon={<BookOpen className="w-3.5 h-3.5" />} />
               <Tile label="Missed" value={count("missed")} tone="text-rose-300" icon={<X className="w-3.5 h-3.5" />} />
               <Tile label="Fevers" value={gameState.fevers} tone="text-fuchsia-300" icon={<Flame className="w-3.5 h-3.5" />} />
               <Tile label="Bosses" value={gameState.realm} tone="text-rose-200" icon={<Skull className="w-3.5 h-3.5" />} />
               <Tile label="Floor" value={gameState.level} tone="text-violet-200" />
+              <Tile label="Speaking pts" value={gameState.speakPoints} tone="text-amber-200" icon={<Mic className="w-3.5 h-3.5" />} />
+              <Tile label="Unspoken pts" value={gameState.speakMissed} tone="text-white/40" />
             </div>
             <div className="mt-4 flex flex-col gap-2 items-center">
               {!done && review.length > 0 && (

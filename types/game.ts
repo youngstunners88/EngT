@@ -60,11 +60,13 @@ export type GameEventType =
   | "defused" // a snare's own line cleared in the drop it landed
   // ── Speak to Survive ──
   | "word-summoned" // a new word encounter starts (spell-out, then "Say it!")
-  | "voice-blast" // the word was said aloud: the strongest clear
-  | "spell-cast" // the word was spelled aloud letter by letter
+  | "voice-blast" // the word was said aloud: speaking points banked; the word stays to be built
+  | "spell-cast" // the word was spelled aloud letter by letter: speaking points banked
   | "speech-close" // a near miss: coach repeats it slowly, no cost
   | "fuse-warning" // the word's fuse is nearly burnt out
-  | "gloom-surge" // the fuse burnt out: junk rises, courage lost, word missed
+  | "gloom-surge" // legacy (no longer emitted): the fuse used to raise junk on a timeout
+  | "speak-missed" // the encounter ended without the word said aloud: the speaking points it was worth are gone (points)
+  | "fuse-out" // the fuse burnt out: no penalty, the word comes back later (unless it was said)
   | "courage-lost"
   | "courage-gained"
   | "fever-start"
@@ -118,6 +120,8 @@ export interface WordOutcome {
   at: number
   /** Word Burst only: which way it read. */
   direction?: WordDirection
+  /** The player also said the word aloud during this encounter (speaking points banked). */
+  said?: "spoken" | "spelled"
 }
 
 export interface BossState {
@@ -156,8 +160,14 @@ export interface GameState {
   wordSeq: number
   /** Pieces left to resolve the current word. */
   fuse: { left: number; total: number }
-  /** Hearts. 0 = game over. */
+  /** Hearts. Cosmetic now: only a buried stack ends a run. */
   courage: number
+  /** Speaking points banked this run (also added to score). */
+  speakPoints: number
+  /** Speaking points the player could have earned but didn't (shown, never recoverable). */
+  speakMissed: number
+  /** Whether the current word has been said aloud yet (speaking points are paid once per encounter). */
+  said: "spoken" | "spelled" | null
   /** 0..100, filled only by speaking. */
   hype: number
   fever: boolean
@@ -173,7 +183,7 @@ export interface GameState {
   /** A missed word queued to come back after the next one. */
   comeback: WordData | null
   /** Why the run ended. */
-  endReason: "buried" | "courage" | null
+  endReason: "buried" | "courage" | null /* "courage" is legacy: never set now */
   /** Fevers reached this run. */
   fevers: number
   /** 7-bag of piece indices still to deal. */

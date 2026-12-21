@@ -193,14 +193,14 @@ export function useLearningSession(
       const latencyMs = Math.max(0, h.at - shownAtRef.current)
       const snap = snapsRef.current.get(h.seq)
       if (h.how === "missed") void recordWordMissed(full, difficulty, "timeout")
-      else void recordWordCompleted(full, difficulty, latencyMs, h.how === "spoken" ? 5 : 4)
+      else void recordWordCompleted(full, difficulty, latencyMs, h.how === "spoken" || h.said === "spoken" ? 5 : 4)
       if (h.how !== "missed") latenciesRef.current.push(latencyMs)
       void recordEvent({
         type: "resolved",
         at: h.at,
         wordId: h.wordId,
         word: h.word,
-        how: HOW[h.how],
+        how: h.said === "spoken" ? "voice" : h.said === "spelled" && h.how !== "missed" ? "spell-cast" : HOW[h.how],
         firstTry: h.how !== "missed" && cleanRef.current,
         latencyMs,
         fuseLeft: h.how === "missed" ? 0 : snap?.fuseLeft ?? 0,

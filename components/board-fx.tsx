@@ -75,7 +75,14 @@ function CalloutCard({ callout }: { callout: Callout }) {
         <div className="uppercase tracking-[0.18em] opacity-70 font-semibold text-[clamp(8px,2.6cqw,12px)]">
           {callout.speaker}
         </div>
-        <div className="font-black uppercase leading-tight text-[clamp(15px,7cqw,30px)]">{callout.title}</div>
+        <div className="font-black uppercase leading-tight text-[clamp(15px,7cqw,30px)] fx-kinetic" aria-label={callout.title}>
+          {/* Kinetic type (after the hub's anime.js kineticChars preset, in CSS): each letter flips up into place. */}
+          {callout.title.split("").map((ch, i) => (
+            <span key={i} aria-hidden style={{ animationDelay: `${i * 22}ms` }}>
+              {ch === " " ? "\u00a0" : ch}
+            </span>
+          ))}
+        </div>
         <div className="italic leading-snug text-[clamp(10px,3.4cqw,15px)]">{callout.line}</div>
       </div>
     </div>

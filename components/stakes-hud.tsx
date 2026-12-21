@@ -37,6 +37,37 @@ export function CourageHearts({ courage, compact = false }: { courage: number; c
   )
 }
 
+/**
+ * Speaking points: a side bank that fills when the word is said aloud. What slipped away (words never said) shows
+ * underneath, struck through: never taken from the player, just visible.
+ */
+export function SpeakBank({ gameState, compact = false }: { gameState: GameState; compact?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const prev = useRef(gameState.speakPoints)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || gameState.speakPoints === prev.current) return
+    if (gameState.speakPoints > prev.current) {
+      gsap.fromTo(el, { scale: 1.35, filter: "brightness(2)" }, { scale: 1, filter: "brightness(1)", duration: 0.7, ease: "elastic.out(1, 0.45)" })
+    }
+    prev.current = gameState.speakPoints
+  }, [gameState.speakPoints])
+  const saidNow = gameState.said !== null
+  return (
+    <div ref={ref} data-speakbank className={`flex items-center ${compact ? "gap-1" : "gap-2"}`} aria-label={`Speaking points ${gameState.speakPoints}, missed ${gameState.speakMissed}`}>
+      <span className={`grid place-items-center rounded-full ${compact ? "w-5 h-5" : "w-7 h-7"} ${saidNow ? "bg-amber-300 text-slate-900 shadow-[0_0_14px_rgba(252,211,77,0.9)]" : "bg-amber-300/15 text-amber-200"}`}>
+        <Mic className={compact ? "w-3 h-3" : "w-4 h-4"} />
+      </span>
+      <div className="leading-none">
+        <div className={`font-black tabular-nums text-amber-200 ${compact ? "text-xs" : "text-lg"}`}>{gameState.speakPoints.toLocaleString()}</div>
+        {gameState.speakMissed > 0 && (
+          <div className={`tabular-nums text-white/35 line-through ${compact ? "text-[7px]" : "text-[10px]"}`}>{gameState.speakMissed.toLocaleString()}</div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export function HypeMeter({ hype, fever, compact = false }: { hype: number; fever: boolean; compact?: boolean }) {
   return (
     <div className={`relative ${compact ? "h-3.5" : "h-5"} rounded-full overflow-hidden border ${fever ? "border-fuchsia-200 hype-fever" : "border-white/15"} bg-black/40`} role="progressbar" aria-label="Hype" aria-valuenow={fever ? 100 : hype} aria-valuemax={100}>
@@ -83,7 +114,7 @@ const HOW: Record<WordHow, { icon: typeof Mic; label: string; tone: string }> = 
 /** The Word Book: resolved words land here (letters fly to `data-wordbook`). */
 export function WordBook({ gameState, compact = false }: { gameState: GameState; compact?: boolean }) {
   const recent = gameState.history.slice(-6).reverse()
-  const spoken = gameState.history.filter((h) => h.how === "spoken" || h.how === "spelled").length
+  const spoken = gameState.history.filter((h) => h.how === "spoken" || h.how === "spelled" || h.said).length
   if (compact) {
     return (
       <div data-wordbook className="flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-1.5 py-0.5 text-amber-200" aria-label={`Word Book: ${gameState.wordsCompleted} words`}>
@@ -105,9 +136,9 @@ export function WordBook({ gameState, compact = false }: { gameState: GameState;
           const Icon = m.icon
           return (
             <li key={h.seq + h.how} className="flex items-center gap-2 text-sm wordbook-in">
-              <Icon className={`w-3.5 h-3.5 ${m.tone}`} />
+              {h.said && h.how !== "spoken" && h.how !== "spelled" ? <Mic className="w-3.5 h-3.5 text-amber-300" /> : <Icon className={`w-3.5 h-3.5 ${m.tone}`} />}
               <span className={`font-bold uppercase tracking-wider ${h.how === "missed" ? "text-white/40 line-through" : "text-white"}`}>{h.word}</span>
-              <span className="ml-auto text-[10px] text-white/40">{m.label}</span>
+              <span className="ml-auto text-[10px] text-white/40">{h.said && h.how !== "spoken" && h.how !== "spelled" ? `Said + ${m.label.toLowerCase()}` : m.label}</span>
             </li>
           )
         })}

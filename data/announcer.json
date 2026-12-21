@@ -405,6 +405,46 @@
       "id": "rumble-1",
       "character": "quake",
       "text": "The tower trembles."
+    },
+    {
+      "id": "speak-bank-1",
+      "character": "light",
+      "text": "Yes! Speaking points! Now build it:"
+    },
+    {
+      "id": "speak-bank-2",
+      "character": "light",
+      "text": "Perfect! Points banked. Now build it:"
+    },
+    {
+      "id": "speak-bank-3",
+      "character": "light",
+      "text": "Loud and clear! Now build it:"
+    },
+    {
+      "id": "timeup-1",
+      "character": "light",
+      "text": "Time's up. We'll meet that word again."
+    },
+    {
+      "id": "timeup-2",
+      "character": "light",
+      "text": "Next word! That one comes back later."
+    },
+    {
+      "id": "bonus-1",
+      "character": "light",
+      "text": "Wow, you built a real word!"
+    },
+    {
+      "id": "bonus-2",
+      "character": "light",
+      "text": "Congratulations! A brand new word:"
+    },
+    {
+      "id": "bonus-3",
+      "character": "light",
+      "text": "Look what you made!"
     }
   ],
   "letters": {

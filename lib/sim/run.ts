@@ -244,7 +244,8 @@ export function runPersona(persona: Persona, opts: { director: boolean; sessions
       }
       // Resolve the word when the persona is ready (and still has fuse).
       if (plan.success && piecesThisWord >= plan.need && s.fuse.left > 0) {
-        s = plan.mode === "voice" ? R.speak(s, "correct", deps) : R.typed(s, deps)
+        // A voice player banks speaking points, then finishes the word (saying it no longer clears it).
+        s = plan.mode === "voice" ? R.typed(R.speak(s, "correct", deps), deps) : R.typed(s, deps)
         plan.success = false
       } else {
         s = R.spawn(s, deps)
@@ -272,7 +273,7 @@ export function runPersona(persona: Persona, opts: { director: boolean; sessions
           stats.timeouts++
           surges++
         } else {
-          profile.wordStats[w.id] = applyCompletion(stat, latencyMs, clock, h.how === "spoken" ? 5 : 4)
+          profile.wordStats[w.id] = applyCompletion(stat, latencyMs, clock, h.how === "spoken" || h.said === "spoken" ? 5 : 4)
           emit({ type: "word_completed", at: clock, wordId: w.id, word: w.word, timeToCompleteMs: latencyMs })
           surges = 0
           if (firstTry) {
@@ -283,7 +284,7 @@ export function runPersona(persona: Persona, opts: { director: boolean; sessions
         }
         emit({
           type: "resolved", at: clock, wordId: w.id, word: w.word,
-          how: h.how === "spoken" ? "voice" : h.how === "spelled" ? "spell-cast" : h.how === "typed" ? "typed" : h.how === "burst" ? "board" : "timeout",
+          how: h.how === "spoken" || h.said === "spoken" ? "voice" : h.how === "spelled" ? "spell-cast" : h.how === "typed" ? "typed" : h.how === "burst" ? "board" : "timeout",
           firstTry, latencyMs, fuseLeft: h.how === "missed" ? 0 : s.fuse.left, fuseTotal: s.fuse.total, danger: s.danger, fever: s.fever, boss: s.boss !== null,
           ...(h.direction ? { direction: h.direction } : {}),
         })

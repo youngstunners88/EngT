@@ -38,8 +38,9 @@ The board is a stage with a cast. Every meaningful thing that happens is an **ev
 - Gravity ms: easy 800, medium 650, hard 500; −60 per level, floor 90.
 - Snare chance 5% +1.2%/level, cap 16%. Gem 8%. Danger at stack height 14. Redemption wipes 2 rows.
 - Scores: line 100×lvl, typed/burst 500×streak, spell-cast 650×streak, **voice blast 800×streak**, gem 250×lvl, combo 100×(n−1)×lvl, defuse 300×lvl, redemption 1000×lvl; Fever ×2.
-- Fuse 10 pieces, −1 per 2 floors, min 6, boss −2 (min 4); warn at 30%. Gloom Surge = 2 junk rows + −1 Courage.
-- Courage 3. Hype: say +35, spell aloud +25, close +10, loud +10 → Fever 10 s (gravity ×0.6). Boss every 3rd floor: voice −34, word −12, lines −5.
+- Fuse 10 pieces, −1 per 2 floors, min 6, boss −2 (min 4); warn at 30%. Fuse out = no penalty: `fuse-out` + `speak-missed` (the unspoken points shown, gone); an unsaid word comes back later. Only a buried stack ends a run (never Courage, never a timeout).
+- Speaking points: said whole = 100 × letters, spelled aloud = 60 × letters, once per encounter; nothing leaves the board. Bonus words (accidental real words) = 30 × letters × floor, congratulated and said aloud.
+- Courage 3 (cosmetic: never lost). Hype: say +35, spell aloud +25, close +10, loud +10 → Fever 10 s (gravity ×0.6). Boss every 3rd floor: voice −34, word −12, lines −5.
 - Hit-stop: voice 90 ms, quake 70 ms, boss 120 ms (×2 on defeat). Summon: gravity ×0.5 for 600 + 420×letters + 1200 ms.
 - Shake: sm 2px/0.22s (soft drops, short slams), md 5px (multi-line, words), lg 10px (quake, snare, game over).
 

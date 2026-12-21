@@ -43,9 +43,9 @@ describe("bonus words", () => {
     s = R.lockPiece(dot(s, 19, 2, "N"), deps([FISH]))
     const b = bonus(s)
     expect(b.map((e) => e.word)).toEqual(["ten"])
-    expect(b[0].points).toBe(3 * 10 * 1)
+    expect(b[0].points).toBe(3 * 30 * 1)
     expect(b[0].direction).toBe("right")
-    expect(s.score - before).toBe(30)
+    expect(s.score - before).toBe(90)
     expect(s.board[19].slice(0, 3).map((c) => c?.letter)).toEqual(["T", "E", "N"]) // cells stay
     expect(s.bonusFinds).toMatchObject([{ word: "ten", direction: "right", repeat: false }])
     expect(s.hype).toBeGreaterThan(0)

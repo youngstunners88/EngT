@@ -27,19 +27,17 @@ import {
 import {
   BOSS_DAMAGE,
   FEVER_POINTS_MULT,
-  GLOOM_SURGE_ROWS,
   HIT_STOP_MS,
   HYPE,
   MAX_COURAGE,
   SPOKEN_STREAK_FOR_COURAGE,
-  VOICE_BLAST_POINTS,
   SHARP_EYES_MULT,
   addHype,
+  speakPointsFor,
   fuseFor,
   fuseWarnAt,
   isBossFloor,
   junkCells,
-  voiceBlastCells,
 } from "./adventure"
 import { BONUS_PER_LOCK, bonusPoints, scanBonusWords } from "./bonus-words"
 
@@ -187,6 +185,9 @@ export function initialState(deps: Deps): GameState {
     wordSeq: 1,
     fuse: { left: total, total },
     courage: MAX_COURAGE,
+    speakPoints: 0,
+    speakMissed: 0,
+    said: null,
     hype: 0,
     fever: false,
     boss: null,
@@ -234,7 +235,7 @@ function nextEncounter(s: GameState, deps: Deps, learned: WordData[], level: num
   }
   const total = fuseTotal(level, boss !== null, deps)
   events.push({ type: "word-summoned", intensity: boss ? 1 : 0.5, word: target.word, wordId: target.id })
-  return { patch: { targetWord: target, wordSeq: s.wordSeq + 1, fuse: { left: total, total }, boss, comeback }, events }
+  return { patch: { targetWord: target, wordSeq: s.wordSeq + 1, fuse: { left: total, total }, boss, comeback, said: null }, events }
 }
 
 function damageBoss(s: Pick<GameState, "boss">, amount: number, board: Board, events: NewEvent[]) {
@@ -249,33 +250,42 @@ function damageBoss(s: Pick<GameState, "boss">, amount: number, board: Board, ev
   return { boss: null, board: removeCellsWithGravity(board, junk), defeated: true }
 }
 
+/** The encounter is ending: if the word was never said aloud, show the speaking points that just slipped away. */
+function speakMissedEvent(s: GameState): { event: NewEvent | null; missed: number } {
+  if (s.said) return { event: null, missed: 0 }
+  const pts = speakPointsFor(s.targetWord.word)
+  return { event: { type: "speak-missed", intensity: 0.3, points: pts, word: s.targetWord.word, wordId: s.targetWord.id }, missed: pts }
+}
+
 /**
  * A word was resolved. `cells` leave the board; gems pay out; a word in danger also brings the light (redemption);
  * then streak, hype, courage, boss damage, history and the next encounter.
  */
-function resolveWord(s: GameState, board: Board, cells: Pos[], how: Exclude<WordHow, "missed">, deps: Deps, opts: { loud?: boolean; direction?: WordDirection } = {}) {
+function resolveWord(s: GameState, board: Board, cells: Pos[], how: Exclude<WordHow, "missed" | "spoken" | "spelled">, deps: Deps, opts: { loud?: boolean; direction?: WordDirection } = {}) {
   const now = (deps.now ?? Date.now)()
   const events: NewEvent[] = []
   const target = s.targetWord
   const wasDanger = s.danger || isDanger(board)
   const streak = s.streak + 1
   const mult = s.fever ? FEVER_POINTS_MULT : 1
-  const spoken = how === "spoken"
+  // Saying the word earlier this encounter makes the build count as a voiced word (Courage streak, boss voice damage).
+  const spoken = s.said === "spoken"
 
-  const base = spoken ? VOICE_BLAST_POINTS * streak : how === "spelled" ? 650 * streak : 500 * streak
+  const base = 500 * streak
   let points = base
-  const type = spoken ? "voice-blast" : how === "spelled" ? "spell-cast" : how === "typed" ? "letter-strike" : "word-burst"
+  const type = how === "typed" ? "letter-strike" : "word-burst"
   events.push({
     type,
-    intensity: spoken ? 1 : Math.min(0.4 + cells.length * 0.08, 1),
+    intensity: Math.min(0.4 + cells.length * 0.08, 1),
     cells: snapshot(board, cells),
     points: base * mult,
     count: cells.length,
     word: target.word,
     wordId: target.id,
-    freezeMs: spoken ? HIT_STOP_MS.voice : undefined,
     direction: opts.direction,
   })
+  const sm = speakMissedEvent(s)
+  if (sm.event) events.push(sm.event)
   // Sharp Eyes: the word was found reading backwards or diagonally.
   if (how === "burst" && opts.direction && isSharpEyes(opts.direction)) {
     const bonus = Math.round(base * (SHARP_EYES_MULT - 1))
@@ -299,28 +309,20 @@ function resolveWord(s: GameState, board: Board, cells: Pos[], how: Exclude<Word
     events.push({ type: "gem", intensity: 0.7, count: gems.length, points: gemPoints * mult })
   }
 
-  // Hype: only the voice fills it.
-  let hype = s.hype
-  let fever = s.fever
-  if (spoken || how === "spelled") {
-    const r = addHype(hype, (spoken ? HYPE.correct : HYPE.spelled) + (opts.loud ? HYPE.loud : 0), fever)
-    hype = r.hype
-    if (r.fever) {
-      fever = true
-      events.push({ type: "fever-start", intensity: 1 })
-    }
-  }
+  // Hype: only the voice fills it, and speak() already paid it.
+  const hype = s.hype
+  const fever = s.fever
 
   // Courage: a gem blasted by voice, or every 5 words spoken in a row.
   let courage = s.courage
-  const spokenStreak = spoken ? s.spokenStreak + 1 : s.spokenStreak
+  const spokenStreak = s.said ? s.spokenStreak : 0
   if (courage < MAX_COURAGE && ((spoken && gems.length > 0) || (spoken && spokenStreak % SPOKEN_STREAK_FOR_COURAGE === 0))) {
     courage += 1
     events.push({ type: "courage-gained", intensity: 0.8, count: courage })
   }
 
   // Boss.
-  const hit = damageBoss(s, spoken ? BOSS_DAMAGE.voice : BOSS_DAMAGE.word, next, events)
+  const hit = damageBoss(s, BOSS_DAMAGE.word, next, events)
   next = hit.board
   let lastBossFloor = s.lastBossFloor
   let realm = s.realm
@@ -356,23 +358,60 @@ function resolveWord(s: GameState, board: Board, cells: Pos[], how: Exclude<Word
     danger,
     hype,
     fever,
-    fevers: s.fevers + (fever && !s.fever ? 1 : 0),
     courage,
+    speakMissed: s.speakMissed + sm.missed,
     lastBossFloor,
     realm,
-    history: [...s.history, { seq: s.wordSeq, wordId: target.id, word: target.word, how, at: now, ...(opts.direction ? { direction: opts.direction } : {}) }],
+    history: [...s.history, { seq: s.wordSeq, wordId: target.id, word: target.word, how, at: now, ...(opts.direction ? { direction: opts.direction } : {}), ...(s.said ? { said: s.said } : {}) }],
     completedWords: [...s.completedWords, { word: target.word, positions: cells, direction: [0, 0], timestamp: now }],
     showWordAnimation: true,
   }
   return { state: { ...state, ...withEvents(s, events) } }
 }
 
-/** The player said the word ("correct") or spelled it aloud ("spelled"). */
+/**
+ * The player said the word ("correct") or spelled it aloud ("spelled"): bank its speaking points (once per encounter).
+ * Nothing leaves the board and the encounter goes on: the word still has to be built or typed.
+ * Speaking fills Hype, grows the spoken streak (Courage) and hits a boss; it never ends the word.
+ */
 export function speak(s: GameState, verdict: "correct" | "spelled", deps: Deps, opts: { loud?: boolean } = {}): GameState {
-  if (s.gameOver) return s
-  const word = s.targetWord.word
-  const cells = verdict === "correct" ? voiceBlastCells(s.board, word) : pickStrikeCells(s.board, word, word.length + 2)
-  return resolveWord(s, s.board, cells, verdict === "correct" ? "spoken" : "spelled", deps, opts).state
+  void deps
+  if (s.gameOver || s.said) return s
+  const how = verdict === "correct" ? "spoken" : "spelled"
+  const spoken = how === "spoken"
+  const target = s.targetWord
+  const mult = s.fever ? FEVER_POINTS_MULT : 1
+  const pts = speakPointsFor(target.word, how)
+  const events: NewEvent[] = [
+    { type: spoken ? "voice-blast" : "spell-cast", intensity: spoken ? 1 : 0.7, points: pts * mult, word: target.word, wordId: target.id, freezeMs: spoken ? HIT_STOP_MS.voice : undefined },
+  ]
+  const r = addHype(s.hype, (spoken ? HYPE.correct : HYPE.spelled) + (opts.loud ? HYPE.loud : 0), s.fever)
+  if (r.fever) events.push({ type: "fever-start", intensity: 1 })
+  let courage = s.courage
+  const spokenStreak = spoken ? s.spokenStreak + 1 : s.spokenStreak
+  if (courage < MAX_COURAGE && spoken && spokenStreak % SPOKEN_STREAK_FOR_COURAGE === 0) {
+    courage += 1
+    events.push({ type: "courage-gained", intensity: 0.8, count: courage })
+  }
+  const hit = damageBoss(s, spoken ? BOSS_DAMAGE.voice : BOSS_DAMAGE.word, s.board, events)
+  const defeated = hit.defeated && s.boss
+  return {
+    ...s,
+    board: hit.board,
+    boss: hit.boss,
+    lastBossFloor: defeated ? s.boss!.floor : s.lastBossFloor,
+    realm: defeated ? s.realm + 1 : s.realm,
+    said: how,
+    score: s.score + pts * mult,
+    speakPoints: s.speakPoints + pts * mult,
+    hype: r.hype,
+    fever: s.fever || r.fever,
+    fevers: s.fevers + (r.fever ? 1 : 0),
+    courage,
+    spokenStreak,
+    danger: defeated ? isDanger(hit.board) : s.danger,
+    ...withEvents(s, events),
+  }
 }
 
 /** A near miss: a little Hype for trying out loud, and the coach repeats it slowly. */
@@ -474,6 +513,7 @@ export function lockPiece(s: GameState, deps: Deps): GameState {
   let streak = s.streak
   let courage = s.courage
   let overflow = false
+  // Only a buried stack ends a run (overflow). Courage never does.
   if (snareRow !== null && full.includes(snareRow)) {
     events.push({ type: "defused", intensity: 0.6, points: 300 * s.level * mult })
     gained += 300 * s.level
@@ -483,10 +523,6 @@ export function lockPiece(s: GameState, deps: Deps): GameState {
     board = risen.board
     overflow = risen.overflow
     events.push({ type: "snare", intensity: 0.85, brokeStreak: streak > 0 })
-    if (s.danger || isDanger(board)) {
-      courage -= 1
-      events.push({ type: "courage-lost", intensity: 0.9, count: courage })
-    }
     streak = 0
   }
 
@@ -535,10 +571,9 @@ export function lockPiece(s: GameState, deps: Deps): GameState {
     realm,
   }
 
-  const dead = overflow || courage <= 0
-  if (dead) {
+  if (overflow) {
     const danger = isDanger(board)
-    return { ...state, danger, gameOver: true, endReason: courage <= 0 ? "courage" : "buried", ...withEvents(s, [...events, ...dangerEvents(s.danger, danger)]) }
+    return { ...state, danger, gameOver: true, endReason: "buried", ...withEvents(s, [...events, ...dangerEvents(s.danger, danger)]) }
   }
 
   // Word Burst: spelled on the board.
@@ -557,30 +592,21 @@ export function lockPiece(s: GameState, deps: Deps): GameState {
   if (left > 0) {
     state = { ...state, fuse: { ...s.fuse, left } }
   } else {
-    // Gloom Surge: junk rises, Courage cracks, the word is missed and will come back.
-    for (let i = 0; i < GLOOM_SURGE_ROWS && !overflow; i++) {
-      const r = riseJunkRow(board, rand)
-      board = r.board
-      overflow = r.overflow
-    }
-    courage -= 1
-    events.push({ type: "gloom-surge", intensity: 1, word: s.targetWord.word, wordId: s.targetWord.id, count: GLOOM_SURGE_ROWS })
-    events.push({ type: "courage-lost", intensity: 1, count: courage })
+    // The fuse burnt out. No penalty: nothing rises, no Courage lost. A word said aloud counts as learnt by voice
+    // (its speaking points stay banked); a word never said shows the points that slipped away and comes back later.
     const missed = s.targetWord
+    const said = s.said
+    events.push({ type: "fuse-out", intensity: 0.4, word: missed.word, wordId: missed.id })
+    const sm = speakMissedEvent(s)
+    if (sm.event) events.push(sm.event)
     state = {
       ...state,
-      board,
-      courage,
-      streak: 0,
-      spokenStreak: 0,
-      history: [...s.history, { seq: s.wordSeq, wordId: missed.id, word: missed.word, how: "missed", at: now }],
+      streak: said ? state.streak : 0,
+      speakMissed: s.speakMissed + sm.missed,
+      history: [...s.history, { seq: s.wordSeq, wordId: missed.id, word: missed.word, how: said ?? "missed", at: now }],
     }
-    if (overflow || courage <= 0) {
-      const danger = isDanger(board)
-      return { ...state, danger, gameOver: true, endReason: courage <= 0 ? "courage" : "buried", ...withEvents(s, [...events, ...dangerEvents(s.danger, danger)]) }
-    }
-    const enc = nextEncounter({ ...state, comeback: null }, deps, s.learnedWords, state.level)
-    state = { ...state, ...enc.patch, comeback: missed }
+    const enc = nextEncounter({ ...state, comeback: null }, deps, said ? [...s.learnedWords, missed] : s.learnedWords, state.level)
+    state = { ...state, ...enc.patch, comeback: said ? state.comeback : missed }
     events.push(...enc.events)
   }
 

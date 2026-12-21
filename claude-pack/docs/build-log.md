@@ -346,3 +346,36 @@ making the page public. Layer: rented hosting + page; built the static build; wh
 - **Files:** `app/layout.tsx`, `components/main-menu.tsx`, `components/tetris-game.tsx`, `components/mobile-tetris-game.tsx`,
   `components/progress/teacher-panel.tsx`, `hooks/use-progress.ts`, `scripts/recap.mjs`, `scripts/itch/trailer.sh`,
   `lib/sim/sim.spec.ts`, `distribution/itch/`, `CLAUDE.md`, `README.md`.
+
+
+## 2026-12-21 — Speaking points, no punishment, only "buried" ends a run, the Gloom moves below, richer FX
+
+**Change** (owner's playtest notes)
+- **Speaking no longer clears the word.** Saying it (or spelling it aloud) banks *speaking points* (100 × letters; 60 for
+  spelled) in a new Speaking bank on the side, fills Hype and hits a boss, but the word and its cells stay: it still has
+  to be typed or built. Paid once per encounter. If the encounter ends without the word said, the points it was worth
+  pop up ("Say it next time: +400 speaking") and are added to an "unspoken" tally, struck through. Never recoverable.
+- **No punishment for not speaking.** The fuse running out is now `fuse-out`: no junk rows, no Courage lost. An unsaid
+  word comes back later (comeback); a word that *was* said counts as learnt by voice (learner quality 5).
+- **Only a buried stack ends a run.** Courage can no longer end the game (the bug where a run ended with room left:
+  Gloom Surges cost hearts at timeout, snares cost hearts in danger). Courage hearts left the HUD (Speaking bank there now).
+- **Accidental words are celebrated.** Bonus words now always get a callout ("You built HER! +90", "Congratulations!"),
+  are said aloud (word clip, or an on-device browser voice), pay 3× more (30 × letters × floor) and their letters lift off
+  the board, line up and fly to the Word Book.
+- **The Gloom lives in a pit below the board** (16% of board width), no longer over the bottom rows.
+- **FX:** Pixi particles use code-drawn textures (sparks stretched along velocity, twinkling stars, glow puffs, white-hot
+  → tone colour); double shockwave rings with ease-out; flying letters get halos, comet trails and an arrival burst; spoken
+  letters fly to the Speaking bank; callout titles flip in letter by letter (CSS port of the hub's `kineticChars`).
+- 8 new lines (`speak-bank-*`, `bonus-*`, `timeup-*`) rendered with `npm run voice`.
+- Sim: voice personas say then type; the "flow zone" check now averages 6 seeds (longer runs made one seed swing
+  0.66–0.81; mean 0.74, band unchanged).
+
+**Why ComfyUI wasn't used:** this machine's GPU is a 2 GB GeForce 920MX with SD 1.5: too weak for useful FX sprites, and
+procedural textures are sharper and weigh nothing. Cloud generation (Runpod) is possible but costs credits; owner's call.
+
+**Layer:** engine (rules/adventure), feedback (fx hook, Pixi canvas, cast), screens (HUD, banner, summary).
+
+**Files:** `lib/engine/{rules,adventure,bonus-words}.ts` (+ tests), `types/game.ts`, `hooks/use-game-fx.ts`,
+`hooks/use-learning-session.ts`, `lib/sim/{run.ts,sim.spec.ts}`, `components/{fx-canvas,board-fx,stakes-hud,encounter-banner,
+run-summary,tetris-game,mobile-tetris-game}.tsx`, `components/cast/cast-stage.tsx`, `app/globals.css`, `data/announcer.json`,
+`public/audio/voice/*`.

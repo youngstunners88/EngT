@@ -95,7 +95,7 @@ export function scanBonusWords(board: Board, newCells: Pos[], isWord: (w: string
 const axisOf = (d: WordDirection) => AXES.findIndex((a) => a.includes(d))
 const KIND_ORDER: WordDirection[] = ["right", "down", "left", "up", "down-right", "down-left", "up-right", "up-left"]
 
-/** Score for a bonus word: letters × 10 × level (owner-tunable). */
-export const bonusPoints = (word: string, level: number) => word.length * 10 * level
+/** Score for a bonus word: letters × 30 × level (owner-tunable). A real word built by accident is worth celebrating. */
+export const bonusPoints = (word: string, level: number) => word.length * 30 * level
 /** At most this many bonus words score per lock (longest first). */
 export const BONUS_PER_LOCK = 2
