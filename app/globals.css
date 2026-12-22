@@ -314,9 +314,9 @@
 }
 .fx-callout { animation: fx-callout var(--fx-callout-ms, 1.6s) ease-out forwards; }
 .fx-kinetic { perspective: 400px; }
-.fx-kinetic > span { display: inline-block; transform-origin: 50% 100%; animation: fx-kinetic-char 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.fx-kinetic i { font-style: normal; display: inline-block; transform-origin: 50% 100%; animation: fx-kinetic-char 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
 @keyframes fx-kinetic-char { from { opacity: 0; transform: translateY(0.6em) rotateX(85deg) scale(0.5); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
-@media (prefers-reduced-motion: reduce) { .fx-kinetic > span { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .fx-kinetic i { animation: none; } }
 
 /* Gem: a jewel that catches the light. */
 @keyframes gem-glint {
@@ -376,6 +376,18 @@
   box-shadow: 0 0 2.4cqw rgba(96, 165, 250, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 -2px 3px rgba(0, 0, 0, 0.3);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
 }
+/* The live piece: one absolutely placed block per letter, gliding between grid steps (components/board-motion.tsx). */
+.falling-block {
+  position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none; will-change: transform;
+  width: calc((100% - 4.5cqw) / 10); height: calc((100% - 9.5cqw) / 20);
+  transition: transform 70ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.falling-block > div { animation: piece-in 0.16s ease-out; }
+/* A gem or snare keeps its own pulse once the piece has popped in. */
+.falling-block > .cell-gem { animation: piece-in 0.16s ease-out, gem-glint 1.4s ease-in-out infinite; }
+.falling-block > .cell-snare { animation: piece-in 0.16s ease-out, snare-pulse 0.8s ease-in-out infinite; }
+@keyframes piece-in { from { scale: 0.4; opacity: 0; } to { scale: 1; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .falling-block { transition: none; } .falling-block > div { animation: none !important; } }
 .cell-locked {
   color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -2px 3px rgba(0, 0, 0, 0.35);
@@ -462,6 +474,13 @@
 
 /* The Gloom drifts. */
 .gloom-pit-fog { background: radial-gradient(60% 100% at 50% 100%, rgba(76, 29, 149, 0.55), rgba(15, 10, 30, 0.35) 60%, transparent 100%); filter: blur(2px); }
+/* Three smoke layers breathing out of step, and arms feeling along the floor. */
+.gloom-smoke, .gloom-arm { transform-box: fill-box; transform-origin: 50% 100%; animation: gloom-smoke 3.4s ease-in-out infinite alternate; }
+.gloom-smoke-2 { animation-duration: 4.7s; animation-direction: alternate-reverse; }
+.gloom-smoke-3 { animation-duration: 2.6s; }
+@keyframes gloom-smoke { from { transform: scale(1.03, 0.93) skewX(-2deg); } to { transform: scale(0.97, 1.07) skewX(2deg); } }
+.gloom-arm { transform-origin: 100% 100%; animation-name: gloom-arm; animation-duration: 2.8s; }
+@keyframes gloom-arm { from { transform: rotate(-5deg) scaleY(0.9); } to { transform: rotate(7deg) scaleY(1.12); } }
 .gloom-drift { animation: gloom-drift 6s ease-in-out infinite alternate; transform-origin: 50% 100%; }
 @keyframes gloom-drift { from { transform: translateX(-2%) scaleY(0.96); } to { transform: translateX(2%) scaleY(1.04); } }
 
@@ -472,5 +491,5 @@
 @keyframes wordbook-in { from { transform: translateX(-16px) scale(1.2); opacity: 0; } to { transform: none; opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .fuse-spark, .mic-call, .mic-live, .hype-fever-fill, .arena-fever::after, .gloom-drift, .snag-pop, .wordbook-in { animation: none !important; }
+  .fuse-spark, .mic-call, .mic-live, .hype-fever-fill, .arena-fever::after, .gloom-drift, .gloom-smoke, .gloom-arm, .snag-pop, .wordbook-in { animation: none !important; }
 }

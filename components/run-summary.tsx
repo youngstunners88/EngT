@@ -4,6 +4,7 @@
  * End of a run: the Word Book. Words spoken / spelled / typed / burst / missed, Fevers, bosses beaten,
  * and a "Say them again" rapid-fire round over the words that weren't spoken (speaking practice that feeds SM-2).
  */
+import { createPortal } from "react-dom"
 import { asset } from "@/lib/static-build"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import type { GameState, WordData } from "@/types/game"
@@ -78,9 +79,11 @@ export function RunSummary({ gameState, announcer, onRestart, onReview, compact 
   const headline = "Buried"
   const found = gameState.bonusFinds.filter((f) => !f.repeat).map((f) => f.word)
 
-  return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 rounded-2xl">
-      <div className={`w-full ${compact ? "max-w-[96%]" : "max-w-[92%]"} text-center fx-gameover`}>
+  // Phones: the board is only ~150 px wide, so the summary takes the whole screen (a portal, because the board is a CSS
+  // size container and would trap `fixed`). Otherwise its buttons slide under the touch controls and can't be tapped.
+  const panel = (
+    <div className={`${compact ? "fixed z-50 bg-slate-950/90 overflow-y-auto" : "absolute z-30 bg-black/80 rounded-2xl"} inset-0 flex items-center justify-center backdrop-blur-sm p-3`}>
+      <div className={`w-full ${compact ? "max-w-sm m-auto" : "max-w-[92%]"} text-center fx-gameover`}>
         {mode === "summary" || done ? (
           <>
             <div className="text-rose-400 font-black tracking-widest text-[clamp(1.4rem,8cqw,2.6rem)] leading-none uppercase">{done ? "Well spoken!" : headline}</div>
@@ -162,6 +165,7 @@ export function RunSummary({ gameState, announcer, onRestart, onReview, compact 
       </div>
     </div>
   )
+  return compact ? createPortal(panel, document.body) : panel
 }
 
 function Tile({ label, value, tone, icon }: { label: string; value: number; tone: string; icon?: React.ReactNode }) {

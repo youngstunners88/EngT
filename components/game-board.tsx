@@ -7,11 +7,12 @@
  * score pop-ups, the countdown, pause and game-over overlays. No rules here.
  */
 import type React from "react"
-import type { ReactNode } from "react"
+import { type ReactNode, useRef } from "react"
 import type { GameState } from "@/types/game"
 import type { FxState, Sweep } from "@/hooks/use-game-fx"
 import { landingRow } from "@/lib/engine/hazards"
 import { BoardFxOverlay, ShakeFrame, ghostClass, kindClass } from "./board-fx"
+import { FallingPiece, useBoardMotion } from "./board-motion"
 import { RotateCcw } from "lucide-react"
 
 interface GameBoardProps {
@@ -34,10 +35,10 @@ interface GameBoardProps {
 
 export function GameBoard({ gameState, isPaused, fx, countdown, onRestart, overlay, endPanel, touch }: GameBoardProps) {
   const piece = gameState.currentPiece
-  const pieceCells = new Map<string, { letter: string; kind?: string }>()
+  const gridRef = useRef<HTMLDivElement>(null)
+  useBoardMotion(gridRef, gameState.board)
   const ghostCells = new Set<string>()
   if (piece && !isPaused) {
-    piece.blocks.forEach((b) => pieceCells.set(`${b.row + piece.row}:${b.col + piece.col}`, { letter: b.letter, kind: b.kind }))
     const land = landingRow(piece, gameState.board)
     if (land > piece.row) piece.blocks.forEach((b) => ghostCells.add(`${b.row + land}:${b.col + piece.col}`))
   }
@@ -47,13 +48,9 @@ export function GameBoard({ gameState, isPaused, fx, countdown, onRestart, overl
     for (let col = 0; col < 10; col++) {
       const key = `${row}:${col}`
       const cell = gameState.board[row][col]
-      const active = pieceCells.get(key)
       let cls = "board-cell"
       let content = ""
-      if (active) {
-        cls += " cell-active" + kindClass(active.kind as never)
-        content = active.letter
-      } else if (cell) {
+      if (cell) {
         cls += ` cell-locked ${cell.color}` + kindClass(cell.kind)
         content = cell.letter
       } else {
@@ -77,8 +74,9 @@ export function GameBoard({ gameState, isPaused, fx, countdown, onRestart, overl
     <div className="board-fit">
       <div className="board-shape relative">
         <ShakeFrame fx={fx} danger={gameState.danger && !gameState.gameOver} className={`board-frame realm-${gameState.realm % 4}${gameState.fever ? " board-fever" : ""}${gameState.boss ? " board-boss" : ""}`}>
-          <div className="board-grid touch-none select-none" {...touch}>
-            {cells}
+          <div ref={gridRef} className="board-grid touch-none select-none" {...touch}>
+            {cells /* must stay the first 200 children: useBoardMotion finds them by index */}
+            <FallingPiece piece={isPaused ? null : piece} />
             {/* Hard-drop streaks */}
             {fx?.trail &&
               fx.trail.cells.map((c, i) => (

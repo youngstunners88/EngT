@@ -138,31 +138,63 @@ export function Rumble({ talking, level, mood, className }: RigProps) {
   )
 }
 
-export function Gloom({ talking, level, mood, className, menace = 0.5 }: RigProps & { menace?: number }) {
+/**
+ * The Gloom: a heap of living smoke under the board. `menace` (0..1) heats its eyes and bares its teeth; `look` (−1..1)
+ * is where it watches: the falling piece.
+ */
+export function Gloom({ talking, level, mood, className, menace = 0.5, look = 0 }: RigProps & { menace?: number; look?: number }) {
   const ref = useRig(talking, level, mood)
+  const iris = menace > 0.7 ? "#fb7185" : "#e879f9"
+  const arm = "M8 112 C22 104 24 82 44 84 C58 86 60 98 76 100 L92 112Z"
   return (
-    <svg ref={ref} viewBox="0 0 200 120" className={className} role="img" aria-label="The Gloom">
+    <svg ref={ref} viewBox="0 0 320 112" className={className} style={{ overflow: "visible" }} role="img" aria-label="The Gloom">
       <defs>
-        <radialGradient id="gloom-fog" cx="50%" cy="60%" r="60%">
-          <stop offset="0%" stopColor="#1e1b4b" stopOpacity="0.95" />
-          <stop offset="70%" stopColor="#0f0a1e" stopOpacity="0.8" />
-          <stop offset="100%" stopColor="#000" stopOpacity="0" />
+        <linearGradient id="gloom-back" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#7c3aed" stopOpacity="0.75" />
+          <stop offset="100%" stopColor="#1e1b4b" stopOpacity="0.1" />
+        </linearGradient>
+        <linearGradient id="gloom-body" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#4c1d95" />
+          <stop offset="55%" stopColor="#1e0b3a" />
+          <stop offset="100%" stopColor="#0b0518" />
+        </linearGradient>
+        <radialGradient id="gloom-eye">
+          <stop offset="0%" stopColor="#fff" />
+          <stop offset="45%" stopColor={iris} />
+          <stop offset="100%" stopColor={iris} stopOpacity="0" />
         </radialGradient>
       </defs>
+      <g className="gloom-arm">
+        <path d={arm} fill="url(#gloom-body)" stroke="#8b5cf6" strokeOpacity="0.5" strokeWidth="1.5" />
+      </g>
+      <g transform="matrix(-1 0 0 1 320 0)">
+        <g className="gloom-arm" style={{ animationDelay: "-1.3s" }}>
+          <path d={arm} fill="url(#gloom-body)" stroke="#8b5cf6" strokeOpacity="0.5" strokeWidth="1.5" />
+        </g>
+      </g>
+      <path className="gloom-smoke gloom-smoke-2" d="M60 112 C50 84 74 60 98 60 C100 26 134 8 160 20 C188 6 220 28 222 60 C248 60 270 84 260 112Z" fill="url(#gloom-back)" />
       <g data-rig="body">
-        <path d="M0 120 C10 70 40 40 70 50 C80 20 120 20 130 50 C160 40 190 70 200 120Z" fill="url(#gloom-fog)" />
-        <g data-rig="brows" stroke="#a78bfa" strokeWidth="3" strokeLinecap="round" opacity={0.4 + menace * 0.6}>
-          <path d="M62 56 L88 66" />
-          <path d="M138 56 L112 66" />
+        <path className="gloom-smoke" d="M78 112 C70 88 86 68 106 68 C106 38 136 22 160 30 C186 22 214 40 214 68 C234 68 250 88 242 112Z" fill="url(#gloom-body)" stroke="#a78bfa" strokeOpacity={0.35 + menace * 0.5} strokeWidth="1.8" />
+        <path className="gloom-smoke gloom-smoke-3" d="M118 52 C122 40 138 34 150 37" fill="none" stroke="#ddd6fe" strokeOpacity="0.5" strokeWidth="2.5" strokeLinecap="round" />
+        <g data-rig="eyes">
+          <ellipse cx="136" cy="66" rx="25" ry="17" fill="url(#gloom-eye)" opacity={0.2 + menace * 0.35} />
+          <ellipse cx="184" cy="66" rx="25" ry="17" fill="url(#gloom-eye)" opacity={0.2 + menace * 0.35} />
+          <path d="M119 57 Q138 55 152 72 Q132 82 119 57Z" fill="#fdf4ff" />
+          <path d="M201 57 Q182 55 168 72 Q188 82 201 57Z" fill="#fdf4ff" />
+          <g style={{ transform: `translateX(${(look * 6).toFixed(1)}px)`, transition: "transform 180ms ease-out" }}>
+            <ellipse cx="137" cy="66" rx="5.5" ry="7" fill={iris} />
+            <ellipse cx="183" cy="66" rx="5.5" ry="7" fill={iris} />
+            <ellipse cx="137" cy="66" rx="1.9" ry="6" fill="#1e0b3a" />
+            <ellipse cx="183" cy="66" rx="1.9" ry="6" fill="#1e0b3a" />
+          </g>
         </g>
-        <g data-rig="eyes" opacity={0.5 + menace * 0.5}>
-          <ellipse cx="80" cy="74" rx="10" ry={4 + menace * 3} fill="#c4b5fd" />
-          <ellipse cx="120" cy="74" rx="10" ry={4 + menace * 3} fill="#c4b5fd" />
-          <circle cx="80" cy="74" r="2.5" fill="#f43f5e" />
-          <circle cx="120" cy="74" r="2.5" fill="#f43f5e" />
+        <g data-rig="brows" stroke="#c4b5fd" strokeWidth="4.5" strokeLinecap="round">
+          <path d={`M114 ${52 - menace * 6} L150 ${60 + menace * 4}`} />
+          <path d={`M206 ${52 - menace * 6} L170 ${60 + menace * 4}`} />
         </g>
-        <g data-rig="mouth" opacity={0.3 + menace * 0.7}>
-          <path d="M78 96 Q100 112 122 96 Q100 104 78 96Z" fill="#000" stroke="#7c3aed" strokeWidth="1.5" />
+        <g data-rig="mouth">
+          <path d="M126 82 Q160 92 194 82 Q184 111 160 111 Q136 111 126 82Z" fill="#12041f" stroke="#a78bfa" strokeWidth="2" />
+          <path d="M133 85 L139 95 L145 87 L152 98 L159 88 L166 98 L174 87 L180 95 L187 85 Q160 92 133 85Z" fill="#ede9fe" />
         </g>
       </g>
     </svg>

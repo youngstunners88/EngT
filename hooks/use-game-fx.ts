@@ -13,6 +13,7 @@ import type { GameEvent, GameState } from "@/types/game"
 import type { AudioFunctions } from "@/hooks/use-audio"
 import { type AnnouncerApi, type CastKey, lineById, linesWithPrefix, speakerName, speakWordText } from "@/hooks/use-announcer"
 import { catalogByText } from "@/lib/word-catalog"
+import { bonusClip, loadBonusVoice } from "@/lib/bonus-voice"
 
 export type FxTone = "gold" | "red" | "white" | "cyan" | "violet"
 
@@ -50,7 +51,6 @@ export interface FxState {
   bursts: { key: number; items: Burst[] } | null
   /** Camera punch (arena wrapper), 0..1 strength. */
   punch: { key: number; power: number } | null
-  /** Letters flying from the board / banner into the Word Book. */
   /** Letters flying to the bank / Word Book. `cells`: start from these board cells (bonus words lift off the board). */
   fly: { key: number; word: string; how: "spoken" | "spelled" | "typed" | "burst" | "bonus"; cells?: { row: number; col: number }[] } | null
   /** Which cast member reacts and how (cheer / taunt / hurt …), for the SVG rigs. */
@@ -76,6 +76,8 @@ export interface Burst {
   power: number
   /** Shockwave ring from the centre of the cells. */
   ring?: boolean
+  /** Full rows: a blade of light down each row, then the cells shatter from the middle outwards. */
+  rows?: boolean
 }
 
 interface Options {
@@ -135,6 +137,7 @@ interface Cue {
   title: string
   tone: FxTone
   thenWordId?: string
+  thenUrl?: string
   /** Extra text after the spoken line (e.g. the word). */
   suffix?: string
 }
@@ -150,7 +153,7 @@ function cueFor(e: GameEvent): Cue | null {
       return { lineId: r("timeup-"), title: "Time's up", tone: "cyan" }
     case "bonus-word": {
       const known = e.word ? catalogByText(e.word) : undefined
-      return { lineId: r("bonus-"), title: `You built ${(e.word ?? "").toUpperCase()}! +${e.points ?? 0}`, tone: "violet", thenWordId: known?.id, suffix: (e.word ?? "").toUpperCase() }
+      return { lineId: r("bonus-"), title: `You built ${(e.word ?? "").toUpperCase()}! +${e.points ?? 0}`, tone: "violet", thenWordId: known?.id, thenUrl: (e.word && bonusClip(e.word)) || undefined, suffix: (e.word ?? "").toUpperCase() }
     }
     case "gloom-surge":
       return { lineId: r("surge-"), title: "Gloom Surge", tone: "red" }
@@ -236,7 +239,7 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
       }
       setCallout(c)
       later(() => setCallout((cur) => (cur?.key === c.key ? null : cur)), holdMs)
-      announcer.say(cue.lineId, { priority, thenWordId: cue.thenWordId })
+      announcer.say(cue.lineId, { priority, thenWordId: cue.thenWordId, thenUrl: cue.thenUrl })
     },
     [announcer, later],
   )
@@ -258,6 +261,8 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
     [later],
   )
 
+  useEffect(() => void loadBonusVoice(), [])
+
   // ── Engine events ──────────────────────────────────────────────────────
   useEffect(() => {
     if (gameState.eventSeq < lastSeenRef.current) lastSeenRef.current = 0 // reset
@@ -277,8 +282,8 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
     const ghost = (e: GameEvent, tone: FxTone) =>
       e.cells?.forEach((c) => newGhosts.push([`${c.row}:${c.col}`, { letter: c.letter, tone }]))
     const burstItems: Burst[] = []
-    const boom = (e: GameEvent, tone: FxTone, power: number, ring = false) => {
-      if (e.cells?.length) burstItems.push({ cells: e.cells.map(({ row, col }) => ({ row, col })), tone, power, ring })
+    const boom = (e: GameEvent, tone: FxTone, power: number, ring = false, rows = false) => {
+      if (e.cells?.length) burstItems.push({ cells: e.cells.map(({ row, col }) => ({ row, col })), tone, power, ring, rows })
     }
     let punchPower = 0
     let moodPick: { cast: CastKey; mood: CastMood; p: number } | null = null
@@ -394,7 +399,7 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
           bump(e.count === 4 ? 3 : e.count && e.count >= 2 ? 2 : 1)
           if (e.count === 4) flashTone = flashTone ?? "white"
           ghost(e, "white")
-          boom(e, "white", Math.min(0.3 + (e.count ?? 1) * 0.18, 1), e.count === 4)
+          boom(e, "white", Math.min(0.3 + (e.count ?? 1) * 0.18, 1), e.count === 4, true)
           if (e.count === 4) {
             punchPower = Math.max(punchPower, 0.7)
             feel("quake", "talk", 6)
@@ -452,7 +457,9 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
           const w = (e.word ?? "").toUpperCase()
           if (e.cells?.length) sweep({ key: e.id, cells: e.cells.map(({ row, col }) => ({ row, col })), tone: "violet", label: w }, 1400)
           const known = e.word ? catalogByText(e.word) : undefined
-          popup(`${w}! +${e.points ?? 0}`, "violet")
+          // Its callout already names the word and the points; the popup is for when a bigger event has the callout.
+          const isTop = fresh.every((o) => o === e || PRIORITY[o.type] <= PRIORITY["bonus-word"])
+          if (!isTop || fresh.find((o) => o.type === "bonus-word") !== e) popup(`${w}! +${e.points ?? 0}`, "violet")
           // The word's letters lift off the board and fly to the Word Book (unless the target word is flying this batch).
           if (e.cells?.length && !fresh.some((o) => o.type === "word-burst" || o.type === "letter-strike" || o.type === "voice-blast" || o.type === "spell-cast")) {
             setFly({ key: e.id, word: e.word ?? w, how: "bonus", cells: e.cells.map(({ row, col }) => ({ row, col })) })
@@ -466,9 +473,9 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
           // Always congratulated and said aloud. When it owns the callout, Lumen's line carries the word clip; otherwise
           // (or for words with no clip) the word is said once the louder event has had its moment.
           if (e.word && announcer.enabled) {
-            const isTop = fresh.every((o) => o === e || PRIORITY[o.type] <= PRIORITY["bonus-word"])
-            if (!isTop) later(() => (known ? announcer.sayWord(known.id, 5) : speakWordText(e.word!)), 1800)
-            else if (!known) later(() => speakWordText(e.word!), 1300)
+            const url = known ? null : bonusClip(e.word)
+            if (!isTop) later(() => (known ? announcer.sayWord(known.id, 5) : url ? announcer.sayClip(url, 5) : speakWordText(e.word!)), 1800)
+            else if (!known && !url) later(() => speakWordText(e.word!), 1300)
           }
           feel("light", "cheer", 8)
           break

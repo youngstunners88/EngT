@@ -102,9 +102,11 @@ export interface AnnouncerApi {
   enabled: boolean
   toggle: () => void
   /** Play a line, optionally followed by a word clip. Priority 0..10. */
-  say: (lineId: string, opts?: { priority?: number; thenWordId?: string; slowWord?: boolean }) => void
+  say: (lineId: string, opts?: { priority?: number; thenWordId?: string; /** A clip to play after the line (a bonus word). */ thenUrl?: string; slowWord?: boolean }) => void
   /** Pronounce a vocabulary word. */
   sayWord: (wordId: string, priority?: number, slow?: boolean) => void
+  /** Play a clip by URL in the word voice (bonus words, lib/bonus-voice.ts). */
+  sayClip: (url: string, priority?: number) => void
   /** One letter name in Lumen's voice (overlaps; never interrupts a line). */
   sayLetter: (letter: string) => void
   /** Silence everything (e.g. before the player speaks). */
@@ -249,6 +251,7 @@ export function useAnnouncer(onSpeakingChange?: (speaking: boolean) => void): An
       if (!line) return
       const specs: ClipSpec[] = [{ url: lineUrl(lineId), character: line.character as CastKey }]
       if (opts.thenWordId) specs.push({ url: wordUrl(opts.thenWordId, opts.slowWord), character: "light" })
+      else if (opts.thenUrl) specs.push({ url: opts.thenUrl, character: "light" })
       playChain(specs, opts.priority ?? 5)
     },
     [playChain],
@@ -258,6 +261,8 @@ export function useAnnouncer(onSpeakingChange?: (speaking: boolean) => void): An
     (wordId, priority = 4, slow = false) => playChain([{ url: wordUrl(wordId, slow), character: "light" }], priority),
     [playChain],
   )
+
+  const sayClip = useCallback<AnnouncerApi["sayClip"]>((url, priority = 4) => playChain([{ url, character: "light" }], priority), [playChain])
 
   const sayLetter = useCallback((letter: string) => {
     if (!enabledRef.current || !/^[a-z]$/i.test(letter)) return
@@ -290,5 +295,5 @@ export function useAnnouncer(onSpeakingChange?: (speaking: boolean) => void): An
     })
   }, [hush])
 
-  return { enabled, toggle, say, sayWord, sayLetter, hush, speaking, speaker, level }
+  return { enabled, toggle, say, sayWord, sayClip, sayLetter, hush, speaking, speaker, level }
 }

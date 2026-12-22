@@ -10,6 +10,7 @@ Screens and presentational pieces. Components **compose hooks and render**; rule
 | `mobile-tetris-game.tsx` | **Mobile shell**: layout + touch only; header · word bar (tap to type) · stats strip · board · `touch-pad.tsx`. Fits 375×667 |
 | `game-board.tsx` | The one board for both shells. Sizes itself to its box (container queries), ghost piece, trails, pop-ups, countdown, pause/game-over overlays |
 | `board-fx.tsx` | Shared living-board visuals: `ShakeFrame` (replays shakes without remounting), `BoardFxOverlay` (flash, light beam, callouts), gem/snare/junk cell classes |
+| `board-motion.tsx` | How blocks move: falling, landing, rising junk (`useBoardMotion`, tracks each cell object between boards) and the gliding live piece (`FallingPiece`). Presentation only |
 | `arena-hud.tsx` | HUD pieces: `WordPanel`, `HeatMeter` (combo/streak), `NextPiece`, `Stat`, `Legend` |
 | `coach-insight.tsx`, `layer-badge.tsx` | Read-only displays |
 | `touch-pad.tsx` | On-screen buttons (pointer events; move and soft drop repeat while held) + the hold-to-talk **Say it** mic |

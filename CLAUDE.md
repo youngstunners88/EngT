@@ -19,6 +19,7 @@ npm test             # Vitest: engine rules, speech matching, profile migration,
 npm run sim          # simulated learners on the real engine: proof the game adapts (writes reports/sim/latest.md)
 npm run learning-run # outer loop over .telemetry/ → data/tuning.proposed.json + charted report; `-- --approve` ships it
 npm run voice        # re-render announcer, letter and word clips (Piper, offline) after editing data/announcer.json or words
+npm run voice:bonus  # one packed file of clips for the 1,054 bonus words of 3-4 letters; re-run after npm run bonus-words
 npm run voice:el     # ElevenLabs hero voices: dry run + character count; `-- --yes` spends credits (ask the owner first)
 npm run bonus-words  # rebuild public/data/bonus-words.txt (SCOWL + blocklist) and lib/blocklist.generated.ts
 npm run speech-model # fetch the on-device speech model into public/models/ (41 MB, not committed)

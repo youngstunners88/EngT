@@ -5,7 +5,7 @@
  * the shake wrapper, the flash / light-beam overlay, the character callouts, and special-cell styling.
  * Driven entirely by hooks/use-game-fx.ts; no game rules here.
  */
-import { useEffect, useRef, type ReactNode, type RefObject } from "react"
+import { Fragment, useEffect, useRef, type ReactNode, type RefObject } from "react"
 import gsap from "gsap"
 import { prefersReducedMotion } from "@/hooks/use-reduced-motion"
 import type { CellKind } from "@/types/game"
@@ -77,11 +77,22 @@ function CalloutCard({ callout }: { callout: Callout }) {
         </div>
         <div className="font-black uppercase leading-tight text-[clamp(15px,7cqw,30px)] fx-kinetic" aria-label={callout.title}>
           {/* Kinetic type (after the hub's anime.js kineticChars preset, in CSS): each letter flips up into place. */}
-          {callout.title.split("").map((ch, i) => (
-            <span key={i} aria-hidden style={{ animationDelay: `${i * 22}ms` }}>
-              {ch === " " ? "\u00a0" : ch}
-            </span>
-          ))}
+          {/* Letters are grouped by word so a line only ever breaks at a space. */}
+          {callout.title.split(" ").map((word, w, all) => {
+            const before = all.slice(0, w).join(" ").length
+            return (
+              <Fragment key={w}>
+                {w > 0 && " "}
+                <span className="inline-block whitespace-nowrap" aria-hidden>
+                  {word.split("").map((ch, i) => (
+                    <i key={i} style={{ animationDelay: `${(before + i) * 22}ms` }}>
+                      {ch}
+                    </i>
+                  ))}
+                </span>
+              </Fragment>
+            )
+          })}
         </div>
         <div className="italic leading-snug text-[clamp(10px,3.4cqw,15px)]">{callout.line}</div>
       </div>

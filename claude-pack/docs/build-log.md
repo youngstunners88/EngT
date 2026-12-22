@@ -379,3 +379,23 @@ procedural textures are sharper and weigh nothing. Cloud generation (Runpod) is 
 `hooks/use-learning-session.ts`, `lib/sim/{run.ts,sim.spec.ts}`, `components/{fx-canvas,board-fx,stakes-hud,encounter-banner,
 run-summary,tetris-game,mobile-tetris-game}.tsx`, `components/cast/cast-stage.tsx`, `app/globals.css`, `data/announcer.json`,
 `public/audio/voice/*`.
+
+
+## 2026-12-22 — Blocks that move, a living Gloom, every short bonus word recorded
+
+**Change**
+- **Block motion** (`components/board-motion.tsx`): the live piece glides between steps; landing blocks squash and press on
+  the blocks below; gaps close with a fall and a small bounce; snare rows push up from under the floor. The engine keeps a
+  cell's object when it moves it, so this is worked out from the board alone: no rule, timing or input changed.
+- **Line clears:** a blade of light down the row, then the cells shatter from the middle outwards.
+- **The Gloom** redrawn: layered smoke, reaching arms, teeth; its eyes follow the falling piece.
+- **Bonus words are heard on every device:** 1,054 clips (all 3-4 letter words, 98% of accidental words in the sim), Piper,
+  packed in one 3.4 MB file because itch caps a build at 1,000 files. Longer words still use an on-device browser voice.
+- **Fixed, from 2026-12-21:** Play again couldn't be tapped on phones (the summary overflowed the narrow board under the
+  touch controls; it is now full-screen there); bursts whited out the board (now sized to the blocks, one light budget per
+  batch); callout titles lost their spaces and broke mid-word; the bonus popup repeated its callout; a particle flashed in
+  the screen's top-left corner.
+
+**Layer:** feedback / screens only. **Files:** `components/{board-motion,game-board,fx-canvas,board-fx,run-summary}.tsx`,
+`components/cast/*`, `hooks/{use-game-fx,use-announcer}.ts`, `lib/bonus-voice.ts`, `scripts/render-bonus-voice.mjs`,
+`public/audio/bonus-words.{bin,json}`, `app/globals.css`.

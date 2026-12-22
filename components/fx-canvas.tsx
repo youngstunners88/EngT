@@ -109,6 +109,10 @@ export function FxCanvas({
   const apiRef = useRef<{
     burst: (x: number, y: number, n: number, tone: FxTone, speed: number) => void
     ring: (x: number, y: number, tone: FxTone, power: number) => void
+    /** A blade of light across a full row. */
+    blade: (x: number, y: number, w: number, h: number, tone: FxTone) => void
+    /** Run on the FX clock (stops with the game when paused). */
+    after: (ms: number, fn: () => void) => void
     fly: (word: string, from: DOMRect | { x: number; y: number }[], to: DOMRect, tone: FxTone) => void
     setPaused: (p: boolean) => void
     setFever: (f: boolean) => void
@@ -168,11 +172,19 @@ export function FxCanvas({
             slot.sprite.texture = TEX[kind]
             slot.sprite.tint = 0xffffff
             slot.sprite.rotation = 0
+            // Placed and invisible until its first tick; otherwise it shows for a frame wherever the pool last left it.
+            slot.sprite.position.set(x, y)
+            slot.sprite.alpha = 0
             slot.sprite.visible = true
             return
           }
         }
         /** A short-lived bloom at a point: the "flash" at the heart of every burst and arrival. */
+        /** Effects are sized to the blocks (1 = a 30 px cell), so a phone's small board isn't buried in light. */
+        const unit = () => {
+          const w = document.querySelector(boardSelector)?.getBoundingClientRect().width ?? 300
+          return Math.max(0.5, Math.min(1.3, w / 300))
+        }
         const bloom = (x: number, y: number, size: number, color: number, life = 0.28) => spawn(x, y, 0, 0, life, size, color, 1)
 
         const ringList: { g: InstanceType<PixiModule["Graphics"]>; x: number; y: number; t: number; max: number; color: number; power: number }[] = []
@@ -200,8 +212,26 @@ export function FxCanvas({
         const formLayer = new PIXI.Container()
         app.stage.addChild(formLayer)
 
+        const bladeList: { s: InstanceType<PixiModule["Sprite"]>; w: number; h: number; t: number }[] = []
+        const queue: { at: number; fn: () => void }[] = []
+
         app.ticker.add((ticker) => {
           const dt = Math.min(ticker.deltaMS, 50) / 1000
+          for (let i = queue.length - 1; i >= 0; i--) {
+            if ((queue[i].at -= dt) <= 0) queue.splice(i, 1)[0].fn()
+          }
+          for (let i = bladeList.length - 1; i >= 0; i--) {
+            const b = bladeList[i]
+            b.t += dt
+            const open = 1 - Math.pow(1 - Math.min(1, b.t / 0.12), 3)
+            const k = Math.min(1, b.t / 0.38)
+            b.s.scale.set((b.w * 1.5 * open) / 64, (b.h * 3 * (1 - k * k)) / 64)
+            b.s.alpha = 1 - k * k
+            if (k >= 1) {
+              b.s.destroy()
+              bladeList.splice(i, 1)
+            }
+          }
           for (let i = formList.length - 1; i >= 0; i--) {
             const f = formList[i]
             f.age += dt
@@ -261,7 +291,7 @@ export function FxCanvas({
             p.y += p.vy * dt
             sp.position.set(p.x, p.y)
             // White-hot at birth, cooling to its colour by mid-life.
-            sp.tint = mix(0xffffff, p.color, Math.min(1, (1 - k) * 2.2))
+            sp.tint = mix(0xffffff, p.color, Math.min(1, 0.35 + (1 - k) * 2.2))
           }
           for (let i = ringList.length - 1; i >= 0; i--) {
             const r = ringList[i]
@@ -302,7 +332,7 @@ export function FxCanvas({
             if (Math.random() < 0.25) spawn(x, y, (Math.random() - 0.5) * 220, -60 - Math.random() * 120, 0.4, 6, f.color, 0)
             if (t >= 1) {
               // Arrival: a bloom and a little crown of sparks where the letter lands.
-              bloom(x, y, 70, f.color)
+              bloom(x, y, 34, f.color)
               for (let k = 0; k < (reduced ? 2 : 7); k++) {
                 const a = Math.random() * Math.PI * 2
                 spawn(x, y, Math.cos(a) * 260, Math.sin(a) * 260 - 80, 0.35, 7, f.color, 0)
@@ -343,15 +373,17 @@ export function FxCanvas({
         apiRef.current = {
           burst: (x, y, n, tone, speed) => {
             const cols = TONE_HEX[tone]
+            const u = unit()
+            speed *= u
             const count = Math.max(1, Math.round(n * (reduced ? 0.2 : 1)))
-            bloom(x, y, 60 + speed * 40, cols[0])
+            bloom(x, y, 24 * u, cols[1], 0.2)
             for (let i = 0; i < count; i++) {
               const a = Math.random() * Math.PI * 2
               const roll = Math.random()
               const kind: Kind = roll < 0.6 ? 0 : roll < 0.85 ? 2 : 1
               const v = (kind === 0 ? 260 + Math.random() * 520 : kind === 2 ? 80 + Math.random() * 220 : 30 + Math.random() * 90) * speed
               const life = kind === 0 ? 0.35 + Math.random() * 0.4 : kind === 2 ? 0.7 + Math.random() * 0.6 : 0.5 + Math.random() * 0.4
-              const size = kind === 0 ? 7 + Math.random() * 6 : kind === 2 ? 12 + Math.random() * 12 : 26 + Math.random() * 20
+              const size = u * (kind === 0 ? 5 + Math.random() * 4 : kind === 2 ? 9 + Math.random() * 9 : 14 + Math.random() * 12)
               spawn(x, y, Math.cos(a) * v, Math.sin(a) * v - (kind === 0 ? 220 : 120) * speed, life, size, cols[i % cols.length], kind)
             }
           },
@@ -359,11 +391,24 @@ export function FxCanvas({
             if (reduced) return
             const g = new PIXI.Graphics()
             rings.addChild(g)
-            ringList.push({ g, x, y, t: 0, max: 0.55, color: TONE_HEX[tone][0], power })
+            ringList.push({ g, x, y, t: 0, max: 0.55, color: TONE_HEX[tone][0], power: power * 0.7 * unit() })
           },
+          blade: (x, y, w, h, tone) => {
+            if (reduced) return
+            const s = new PIXI.Sprite(TEX[1])
+            s.anchor.set(0.5)
+            s.blendMode = "add"
+            s.tint = mix(0xffffff, TONE_HEX[tone][1], 0.25)
+            s.position.set(x, y)
+            s.scale.set(0)
+            rings.addChild(s)
+            bladeList.push({ s, w, h, t: 0 })
+          },
+          after: (ms, fn) => queue.push({ at: ms / 1000, fn }),
           fly: (word, from, to, tone) => {
             const chars = word.toUpperCase().split("")
             const color = TONE_HEX[tone][0]
+            const u = Math.max(0.65, Math.min(1, unit()))
             const glyph = (ch: string) => {
               const halo = new PIXI.Sprite(TEX[1])
               halo.anchor.set(0.5)
@@ -371,7 +416,7 @@ export function FxCanvas({
               halo.alpha = 0.55
               halo.blendMode = "add"
               halo.visible = false
-              const t = new PIXI.Text({ text: ch, style: { fontFamily: "system-ui, sans-serif", fontWeight: "900", fontSize: 34, fill: 0xffffff, stroke: { color: mix(color, 0x000000, 0.65), width: 5 }, dropShadow: { color, blur: 10, distance: 0, alpha: 0.9 } } })
+              const t = new PIXI.Text({ text: ch, style: { fontFamily: "system-ui, sans-serif", fontWeight: "900", fontSize: Math.round(34 * u), fill: 0xffffff, stroke: { color: mix(color, 0x000000, 0.65), width: 5 }, dropShadow: { color, blur: 10, distance: 0, alpha: 0.9 } } })
               t.anchor.set(0.5)
               t.visible = false
               letters.addChild(halo, t)
@@ -387,8 +432,8 @@ export function FxCanvas({
             if (Array.isArray(from)) {
               // From board cells: lift into a line above the word, hold a beat, then fly.
               const cx = from.reduce((a, p) => a + p.x, 0) / Math.max(1, from.length)
-              const top = Math.min(...from.map((p) => p.y)) - 70
-              const gap = 38
+              const top = Math.min(...from.map((p) => p.y)) - 70 * u
+              const gap = 38 * u
               chars.forEach((ch, i) => {
                 const g = glyph(ch)
                 const p = from[i] ?? from[from.length - 1]
@@ -476,7 +521,10 @@ export function FxCanvas({
     const r = grid.getBoundingClientRect()
     const cw = r.width / 10
     const ch = r.height / 20
+    // One budget for the whole batch: clearing 40 cells is a bigger shape, not 10× the light.
+    const cellsInBatch = b.items.reduce((a, i) => a + i.cells.length, 0)
     for (const item of b.items) {
+      const each = Math.max(3, (30 + item.power * 110) / Math.max(3, cellsInBatch))
       let sx = 0
       let sy = 0
       for (const c of item.cells) {
@@ -484,8 +532,11 @@ export function FxCanvas({
         const y = r.top + (c.row + 0.5) * ch
         sx += x
         sy += y
-        api.burst(x, y, 10 + item.power * 26, item.tone, 0.6 + item.power * 0.8)
+        const go = () => api.burst(x, y, each, item.tone, 0.6 + item.power * 0.8)
+        if (item.rows) api.after(40 + Math.abs(c.col - 4.5) * 26, go)
+        else go()
       }
+      if (item.rows) for (const row of new Set(item.cells.map((c) => c.row))) api.blade(r.left + r.width / 2, r.top + (row + 0.5) * ch, r.width, ch, item.tone)
       if (item.ring && item.cells.length) api.ring(sx / item.cells.length, sy / item.cells.length, item.tone, 0.5 + item.power)
     }
   }, [fx.bursts, boardSelector])
