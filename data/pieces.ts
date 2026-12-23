@@ -1,97 +1,111 @@
-// Standard Tetris piece shapes with their block positions
-export const PIECE_SHAPES = {
-  I: [
-    { row: 0, col: 0, letter: "" },
-    { row: 0, col: 1, letter: "" },
-    { row: 0, col: 2, letter: "" },
-    { row: 0, col: 3, letter: "" },
-  ],
-  O: [
-    { row: 0, col: 0, letter: "" },
-    { row: 0, col: 1, letter: "" },
-    { row: 1, col: 0, letter: "" },
-    { row: 1, col: 1, letter: "" },
-  ],
-  T: [
-    { row: 0, col: 1, letter: "" },
-    { row: 1, col: 0, letter: "" },
-    { row: 1, col: 1, letter: "" },
-    { row: 1, col: 2, letter: "" },
-  ],
-  S: [
-    { row: 0, col: 1, letter: "" },
-    { row: 0, col: 2, letter: "" },
-    { row: 1, col: 0, letter: "" },
-    { row: 1, col: 1, letter: "" },
-  ],
-  Z: [
-    { row: 0, col: 0, letter: "" },
-    { row: 0, col: 1, letter: "" },
-    { row: 1, col: 1, letter: "" },
-    { row: 1, col: 2, letter: "" },
-  ],
-  J: [
-    { row: 0, col: 0, letter: "" },
-    { row: 1, col: 0, letter: "" },
-    { row: 1, col: 1, letter: "" },
-    { row: 1, col: 2, letter: "" },
-  ],
-  L: [
-    { row: 0, col: 2, letter: "" },
-    { row: 1, col: 0, letter: "" },
-    { row: 1, col: 1, letter: "" },
-    { row: 1, col: 2, letter: "" },
-  ],
+import type { PieceShape } from "@/types/game"
+
+/**
+ * Piece templates in spawn orientation, inside each shape's rotation box (I = 4×4, O = 2×2, others = 3×3).
+ * Rotating inside the box keeps pieces turning in place; lib/engine/core.ts adds the wall kicks.
+ * `row`/`col` is where the box spawns on the 10×20 board. `tile` is the CSS class in app/globals.css.
+ */
+export interface PieceTemplate {
+  shape: PieceShape
+  blocks: { row: number; col: number }[]
+  box: number
+  row: number
+  col: number
+  tile: string
 }
 
-export const TETRIS_PIECES = [
-  {
+export const PIECES: Record<PieceShape, PieceTemplate> = {
+  I: {
     shape: "I",
-    blocks: PIECE_SHAPES.I,
-    row: 0,
+    blocks: [
+      { row: 1, col: 0 },
+      { row: 1, col: 1 },
+      { row: 1, col: 2 },
+      { row: 1, col: 3 },
+    ],
+    box: 4,
+    row: -1,
     col: 3,
-    color: "bg-cyan-500",
+    tile: "tile-I",
   },
-  {
+  O: {
     shape: "O",
-    blocks: PIECE_SHAPES.O,
+    blocks: [
+      { row: 0, col: 0 },
+      { row: 0, col: 1 },
+      { row: 1, col: 0 },
+      { row: 1, col: 1 },
+    ],
+    box: 2,
     row: 0,
     col: 4,
-    color: "bg-yellow-500",
+    tile: "tile-O",
   },
-  {
+  T: {
     shape: "T",
-    blocks: PIECE_SHAPES.T,
+    blocks: [
+      { row: 0, col: 1 },
+      { row: 1, col: 0 },
+      { row: 1, col: 1 },
+      { row: 1, col: 2 },
+    ],
+    box: 3,
     row: 0,
     col: 3,
-    color: "bg-purple-500",
+    tile: "tile-T",
   },
-  {
+  S: {
     shape: "S",
-    blocks: PIECE_SHAPES.S,
+    blocks: [
+      { row: 0, col: 1 },
+      { row: 0, col: 2 },
+      { row: 1, col: 0 },
+      { row: 1, col: 1 },
+    ],
+    box: 3,
     row: 0,
     col: 3,
-    color: "bg-green-500",
+    tile: "tile-S",
   },
-  {
+  Z: {
     shape: "Z",
-    blocks: PIECE_SHAPES.Z,
+    blocks: [
+      { row: 0, col: 0 },
+      { row: 0, col: 1 },
+      { row: 1, col: 1 },
+      { row: 1, col: 2 },
+    ],
+    box: 3,
     row: 0,
     col: 3,
-    color: "bg-red-500",
+    tile: "tile-Z",
   },
-  {
+  J: {
     shape: "J",
-    blocks: PIECE_SHAPES.J,
+    blocks: [
+      { row: 0, col: 0 },
+      { row: 1, col: 0 },
+      { row: 1, col: 1 },
+      { row: 1, col: 2 },
+    ],
+    box: 3,
     row: 0,
     col: 3,
-    color: "bg-blue-500",
+    tile: "tile-J",
   },
-  {
+  L: {
     shape: "L",
-    blocks: PIECE_SHAPES.L,
+    blocks: [
+      { row: 0, col: 2 },
+      { row: 1, col: 0 },
+      { row: 1, col: 1 },
+      { row: 1, col: 2 },
+    ],
+    box: 3,
     row: 0,
     col: 3,
-    color: "bg-orange-500",
+    tile: "tile-L",
   },
-]
+}
+
+export const SHAPES: PieceShape[] = ["I", "O", "T", "S", "Z", "J", "L"]

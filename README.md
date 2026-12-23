@@ -1,6 +1,8 @@
-# English Learning Tetris
+# English Learning Tetris (EngT)
 
-> **AI-Powered Language Learning Through Gameplay** — Learn vocabulary while playing Tetris. Words fall like blocks; type them before they stack up.
+> Learn English vocabulary with falling letter blocks. Every piece carries letters of a target word: spell it on the
+> board to **burst** it, or type it to **strike** its letters away — before the fuse runs out or the stack buries you.
+> An SM-2 learner model decides which word comes next, how much of it you see, and when it comes back.
 
 [![React](https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black)](https://reactjs.org)
 [![Next.js](https://img.shields.io/badge/Next.js-000000?logo=next.js)](https://nextjs.org)
@@ -9,164 +11,99 @@
 
 ---
 
-## The 3-Layer AI Architecture
-
-This app implements the **Claude Code workspace pattern**:
-
-### Layer 1 (Book) — Individual AI Outputs
-- Word definitions from curated lists
-- AI-generated example sentences
-- Memory hooks for difficult words
-
-### Layer 2 (Movie) — Orchestrated Learner Flows
-- **Adaptive Difficulty**: Words selected based on your mastery level
-- **Spaced Repetition**: SM-2 algorithm schedules reviews optimally
-- **Progress Tracking**: Per-word stats (exposures, completions, misses)
-
-### Layer 3 (Video Game) — Systems That Learn
-- **AI Coach Briefing**: Pre-game personalized coaching based on your history
-- **Struggle Detection**: Identifies words you miss frequently
-- **Memory Hooks**: AI generates vivid associations for difficult words
-
----
-
 ## Features
 
-### Core Gameplay
-- 🎮 Classic Tetris mechanics with a twist — words instead of blocks
-- ⌨️ Type the falling word to "clear" it before it stacks
-- 📈 Three difficulty levels: Easy, Medium, Hard
-- 🎯 Increasing speed as you progress
+### The game
+- Modern block-stacking rules: rotation with wall kicks, 7-bag randomiser, hold, a 3-piece preview, lock delay, ghost piece.
+- **Word Burst**: spell the target left→right or top→bottom on the board. **Letter Strike**: type it.
+- **Word fuse**: each word lasts 10 + its length pieces. Miss it and it comes back sooner.
+- A living board: gems (two at once = jackpot), snares that raise the floor, danger at height 14, and **redemption** —
+  finish a word in danger and the light wipes the floor. Every 5 levels a **boss word** brings snare rain until spelled.
+- Combos, streaks, perfect clears, hit-stop, shakes, particles, a voiced announcer and characters, and music that
+  tenses up in danger.
 
-### AI-Powered Learning
-- 🤖 **Pre-Game Briefing**: AI coach analyzes your progress and gives personalized tips
-- 📊 **Spaced Repetition**: Words you struggle with appear more frequently
-- 🧠 **Memory Hooks**: AI-generated vivid associations for difficult words
-- 🗣️ **Voice Integration**: Optional ElevenLabs TTS for pronunciation practice
+### The learning
+- **150 words** in three levels (Beginner 3–4 letters, Intermediate 5–6, Advanced 6–9), each with a definition,
+  an example sentence and a recorded pronunciation.
+- **Graded attempts (SM-2)**: how you finished a word — burst or strike, hints, typos, listening, speed — sets when it
+  comes back.
+- **Recall scaffolding**: new words show every letter; as you learn them, letters disappear until you spell from the
+  definition alone. Hints reveal a letter (and cost a little score); three wrong guesses reveal it for you.
+- **Review runs**: the words that are due or giving you trouble, from every level, at an easy pace.
+- **Word collection**: every word with its status, mastery and next review; tap one to hear it.
+- **Run report**: what happened to each word this run and how its mastery moved; best scores and a day streak.
+- **Coach briefing** before each session (optional AI; a rules-based briefing works offline).
 
-### Progress Tracking
-- ✅ Words completed per session
-- 🔥 Streak counter
-- 📊 Mastery levels: New → Learning → Mastered
-- 🎯 Focus words for each session
+Progress is saved in the browser (`localStorage`); old saves are migrated, never reset.
 
 ---
 
-## Quick Start
+## Quick start
 
 ```bash
-# Clone the repository
-git clone https://github.com/youngstunners88/English-Tetris.git
-cd English-Tetris
-
-# Install dependencies
-npm install
-
-# Set up environment variables
-cp .env.example .env.local
-# Edit .env.local with your API keys
-
-# Run development server
-npm run dev
+npm install          # React 18 is pinned on purpose: Next 14 requires it
+npm run dev          # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+No environment variables are needed to play. `.env.example` lists the optional ones:
 
----
+| Variable | Used by | Without it |
+|---|---|---|
+| `GROQ_API_KEY` (+ optional `GROQ_MODEL`) | Coach briefing | Falls through to the next provider |
+| `AI_GATEWAY_API_KEY` | Coach briefing (Vercel AI Gateway) | Rules-based briefing ("Offline mode") |
+| `ELEVENLABS_API_KEY` (+ optional `ELEVENLABS_VOICE_IDS`) | Live TTS route (not used in play) | Browser speech |
 
-## Environment Variables
+Keys are read only on the server (`app/api/*`); every route has a fallback, and play never waits on the network.
+
+### Checks
 
 ```bash
-# AI Coach API (optional, provides personalized briefings)
-OPENAI_API_KEY=sk-...
-
-# Voice Integration (optional, enables pronunciation)
-ELEVENLABS_API_KEY=...
+npm run typecheck    # TypeScript, 0 errors (the build also fails on type errors)
+npm test             # Vitest: engine rules, learner model, save migration, API input checks
+npm run check        # both
+npm run build
+npm run voice        # re-render announcer + word clips (Piper, offline) after editing data/announcer.json or words
 ```
-
----
-
-## How It Works
-
-### 1. Select Difficulty
-Choose Easy (10 common words), Medium (20 intermediate), or Hard (30 advanced).
-
-### 2. AI Briefing (Layer 3)
-The AI coach analyzes your learning history and generates a personalized briefing:
-- **Today's Focus**: Specific words to practice
-- **Memory Hooks**: Vivid associations for words you struggle with
-- **Strategy Tips**: Based on your completion patterns
-
-### 3. Play & Learn
-- Words fall like Tetris pieces
-- Type the word correctly to clear it
-- Speed increases as you progress
-- Difficulty adapts based on your mastery
-
-### 4. Progress Tracking
-Every interaction is logged:
-- **Exposures**: How many times you've seen a word
-- **Completions**: Successful typing attempts
-- **Misses**: Timeouts or errors
-- **Time-to-Complete**: Speed tracking
-
-The SM-2 spaced repetition algorithm schedules reviews optimally.
-
----
-
-## Tech Stack
-
-- **Framework**: Next.js 14 (App Router)
-- **Language**: TypeScript
-- **Styling**: Tailwind CSS + shadcn/ui
-- **State**: React hooks with localStorage persistence
-- **AI**: OpenAI GPT-4 for coach briefings
-- **Voice**: ElevenLabs for pronunciation (optional)
 
 ---
 
 ## Controls
 
-| Key | Action |
-|-----|--------|
-| `←` / `→` | Move falling word |
-| `↑` | Rotate piece |
-| `↓` | Soft drop |
-| `Space` | Hard drop |
-| `A`–`Z` | Type the target word to clear it |
-| `Esc` | Pause/Resume |
-| `R` / `Enter` | Restart (after game over) |
+| Keyboard | Phone | Action |
+|---|---|---|
+| `←` `→` (hold to repeat) | ← → buttons, swipe | Move |
+| `↑` | Rotate button, tap the board | Rotate |
+| `↓` (hold to repeat) | ↓ button, swipe down | Soft drop |
+| `Space` | ⤓ button, fast swipe down | Hard drop |
+| `Shift` | Hold button | Hold the piece |
+| `A`–`Z` | Tap the word, then type | Type the target word |
+| `Enter` | 🔊 button | Hear the word (restart after game over) |
+| `/` | 💡 button | Reveal the next hidden letter |
+| `Esc` | ⏸ button | Pause / resume (also pauses when you leave the tab) |
 
-Letters are reserved for typing, so pause/restart use non-letter keys. Music and restart-mid-game are on the header buttons.
-
----
-
-## Word Lists
-
-| Difficulty | Word Count | Example |
-|------------|------------|---------|
-| Easy | 10 words | cat, dog, sun, moon |
-| Medium | 20 words | happy, water, music, friend |
-| Hard | 30 words | beautiful, knowledge, adventure, creative |
+Letters are reserved for typing, so no letter is ever a hotkey.
 
 ---
 
-## Contributing
+## How it is built
 
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature/amazing-feature`
-3. Commit changes: `git commit -m 'Add amazing feature'`
-4. Push to branch: `git push origin feature/amazing-feature`
-5. Open a Pull Request
+Five layers; dependencies point down only (details and the task router: [`CLAUDE.md`](./CLAUDE.md)).
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md) for details.
+| Layer | Lives in |
+|---|---|
+| Screens | `app/page.tsx`, `components/*` (desktop and phone shells share one session hook) |
+| Bridge | `hooks/use-learning-session.ts` (game events → graded learner events) |
+| Learner model | `lib/mastery.ts`, `lib/scaffold.ts`, `lib/learner-store.ts`, `hooks/use-learner.ts` |
+| Game engine | `lib/engine/*` (pure, tested), `hooks/use-game-state.ts` |
+| Content | `data/words.ts`, `data/announcer.json`, `public/audio/*` |
+
+Tech: Next.js 14 (App Router), React 18, TypeScript, Tailwind CSS + shadcn/ui, Vitest, WebAudio SFX, Piper voice clips.
 
 ---
 
-## License
+## Licences
+
+Voice clips: Piper `en_GB-alba-medium` (CC BY 4.0). Music: the project owner's own tracks. Details in
+[`LICENCES.md`](./LICENCES.md).
 
 MIT © 2026 English Learning Tetris
-
----
-
-**Built with the Claude Code 3-Layer Architecture** — Book → Movie → Video Game

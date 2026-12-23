@@ -2,9 +2,36 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createLearnerStore, type LearnerStore } from "@/lib/learner-store"
-import { applyCompletion, applyExposure, applyMiss, ensureWordStat, summarize } from "@/lib/mastery"
+import {
+  applyAttempt,
+  applyExposure,
+  difficultyOf,
+  ensureWordStat,
+  gradeAttempt,
+  playedToday,
+  summarize,
+} from "@/lib/mastery"
 import type { WordData } from "@/types/game"
-import type { CoachBriefing, Difficulty, LearnerProfile, LearnerSummary } from "@/types/learner"
+import type {
+  CoachBriefing,
+  Difficulty,
+  LearnerProfile,
+  LearnerSummary,
+  Scaffold,
+  SessionMode,
+  WordAttempt,
+} from "@/types/learner"
+
+/** What the game reports when a session closes. */
+export interface SessionResult {
+  mode: SessionMode
+  wordsCompleted: number
+  durationMs: number
+  bestStreak: number
+  score: number
+  lines: number
+  level: number
+}
 
 /**
  * The React surface for the learner data layer.
@@ -46,7 +73,7 @@ export function useLearner() {
    * the earlier one's counts.
    */
   const queueRef = useRef<Promise<unknown>>(Promise.resolve())
-  const enqueue = useCallback((op: (store: LearnerStore) => Promise<LearnerProfile>) => {
+  const enqueue = useCallback((op: (store: LearnerStore) => Promise<LearnerProfile>): Promise<LearnerProfile | undefined> => {
     const run = queueRef.current
       .catch(() => undefined)
       .then(() => op(storeRef.current!))
@@ -56,58 +83,56 @@ export function useLearner() {
       })
       .catch((error) => {
         console.error("[learner] write failed:", error)
+        return undefined
       })
     queueRef.current = run
     return run
   }, [])
 
   const recordWordShown = useCallback(
-    (word: WordData, difficulty: Difficulty) =>
+    (word: WordData, difficulty: Difficulty, scaffold: Scaffold) =>
       enqueue(async (store) => {
         const now = Date.now()
-        const stat = ensureWordStat(await store.load(), word, difficulty, now)
+        const stat = ensureWordStat(await store.load(), word, difficultyOf(word.id) ?? difficulty, now)
         await store.upsertWordStat(applyExposure(stat, now))
-        return store.appendEvent({ type: "word_shown", at: now, wordId: word.id, word: word.word })
+        return store.appendEvent({ type: "word_shown", at: now, wordId: word.id, word: word.word, scaffold })
       }),
     [enqueue],
   )
 
-  const recordWordCompleted = useCallback(
-    (word: WordData, difficulty: Difficulty, timeToCompleteMs: number) =>
+  /** Grade and record one attempt (completed, timed out or left at game over). Resolves to the updated profile. */
+  const recordAttempt = useCallback(
+    (word: WordData, difficulty: Difficulty, attempt: WordAttempt) =>
       enqueue(async (store) => {
         const now = Date.now()
-        const stat = ensureWordStat(await store.load(), word, difficulty, now)
-        await store.upsertWordStat(applyCompletion(stat, timeToCompleteMs, now))
-        const final = await store.appendEvent({
-          type: "word_completed",
-          at: now,
-          wordId: word.id,
-          word: word.word,
-          timeToCompleteMs,
-        })
-        final.totalWordsCompleted += 1
-        await store.save(final)
-        return final
-      }),
-    [enqueue],
-  )
-
-  const recordWordMissed = useCallback(
-    (word: WordData, difficulty: Difficulty, reason: "timeout" | "game_over" | "skipped") =>
-      enqueue(async (store) => {
-        const now = Date.now()
-        const stat = ensureWordStat(await store.load(), word, difficulty, now)
-        await store.upsertWordStat(applyMiss(stat, now))
-        return store.appendEvent({ type: "word_missed", at: now, wordId: word.id, word: word.word, reason })
+        const stat = ensureWordStat(await store.load(), word, difficultyOf(word.id) ?? difficulty, now)
+        const quality = gradeAttempt(attempt, word.word.length)
+        await store.upsertWordStat(applyAttempt(stat, attempt, now))
+        const common = { at: now, wordId: word.id, word: word.word, quality, hints: attempt.hints, typos: attempt.typos, scaffold: attempt.scaffold, boss: attempt.boss }
+        if (attempt.outcome === "burst" || attempt.outcome === "strike") {
+          const final = await store.appendEvent({
+            type: "word_completed",
+            ...common,
+            timeToCompleteMs: Math.round(attempt.ms),
+            how: attempt.outcome,
+            listens: attempt.listens,
+          })
+          final.totalWordsCompleted += 1
+          await store.save(final)
+          return final
+        }
+        return store.appendEvent({ type: "word_missed", ...common, reason: attempt.outcome })
       }),
     [enqueue],
   )
 
   const recordSessionStarted = useCallback(
-    (difficulty: Difficulty) =>
+    (difficulty: Difficulty, mode: SessionMode) =>
       enqueue(async (store) => {
-        const final = await store.appendEvent({ type: "session_started", at: Date.now(), difficulty })
+        const now = Date.now()
+        const final = await store.appendEvent({ type: "session_started", at: now, difficulty, mode })
         final.totalSessions += 1
+        Object.assign(final, playedToday(final, now))
         await store.save(final)
         return final
       }),
@@ -115,19 +140,24 @@ export function useLearner() {
   )
 
   const recordSessionEnded = useCallback(
-    (difficulty: Difficulty, wordsCompleted: number, durationMs: number, bestStreakInSession: number) =>
+    (difficulty: Difficulty, result: SessionResult) =>
       enqueue(async (store) => {
         const final = await store.appendEvent({
           type: "session_ended",
           at: Date.now(),
           difficulty,
-          wordsCompleted,
-          durationMs,
+          wordsCompleted: result.wordsCompleted,
+          durationMs: result.durationMs,
+          mode: result.mode,
+          score: result.score,
+          lines: result.lines,
+          level: result.level,
         })
-        if (bestStreakInSession > final.bestStreak) {
-          final.bestStreak = bestStreakInSession
-          await store.save(final)
-        }
+        final.bestStreak = Math.max(final.bestStreak, result.bestStreak)
+        const key = result.mode === "review" ? "review" : difficulty
+        final.bestScores = { ...final.bestScores, [key]: Math.max(final.bestScores[key] ?? 0, result.score) }
+        final.totalPlayMs += Math.max(0, result.durationMs)
+        await store.save(final)
         return final
       }),
     [enqueue],
@@ -145,8 +175,7 @@ export function useLearner() {
     summary,
     isLoaded,
     recordWordShown,
-    recordWordCompleted,
-    recordWordMissed,
+    recordAttempt,
     recordSessionStarted,
     recordSessionEnded,
     setBriefing,

@@ -10,24 +10,21 @@ description: Verify EngT changes the way a player experiences them - start the d
 ## 1. Gates
 
 ```bash
-npx tsc --noEmit          # 0 errors
-npm run build             # stop the dev server first: both use .next/
+npm run check             # tsc --noEmit (0 errors) + vitest run
+npm run build             # stop the dev server first: both use .next/ (type errors fail the build)
 ```
 
 ## 2. Rule assertions (pure engine)
 
-Node 26 runs TS directly: write a scratch file that imports `lib/engine/hazards.ts` by absolute path and asserts
-`findWordOnBoard`, `removeCellsWithGravity`, `pickStrikeCells`, `riseJunkRow`, `stackHeight`, `decoratePiece`, `landingRow`:
-
-```bash
-node --experimental-strip-types --no-warnings <scratchpad>/hz.test.ts
-```
-
-(Move these into Vitest when Phase 0 lands.)
+Vitest covers the engine (`lib/engine/core.test.ts`, `hazards.test.ts`: rotation and kicks, 7-bag, hold, lock delay,
+scoring, fuse, boss, jackpot, perfect clear, burst/strike rules), the learner model (`lib/mastery.test.ts`: grading,
+scheduling, selection, scaffolds, migration, vocabulary checks) and the API input checks (`app/api/routes.test.ts`).
+Add a case there for any new rule; seed randomness with the `seeded()` helper.
 
 ## 3. Play it (browser pane)
 
-`preview_start { name: "engt-dev" }`, then in `javascript_tool`:
+`preview_start { name: "engt-dev" }`, then in `javascript_tool` (no browser pane, e.g. in a cloud session? Drive the
+pre-installed Playwright Chromium against `npm run dev -- -p 3123` or `npm run start -- -p 3123` with the same steps):
 - Menu → briefing → game: click the button whose text matches `/Start Learning/`, then `/Begin session/`.
 - Desktop input: `window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }))` (arrows, letters, Escape).
 - Phone input: buttons by `aria-label` (`Move left`, `Hard drop`, ...) with `pointerdown` + `pointerup`.
@@ -35,7 +32,14 @@ node --experimental-strip-types --no-warnings <scratchpad>/hz.test.ts
 - **Callouts:** a `MutationObserver` collecting `.fx-callout` text.
 - **Voice:** wrap `HTMLMediaElement.prototype.play` and log `src` → expect `/audio/voice/*.mp3` and `/audio/words/*.mp3`.
 - **Danger / redemption:** hard-drop until `.fx-danger` exists, then type the target word
-  (`.tracking-\[0\.12em\]` text) → expect a `Redemption` callout and `.fx-beam`.
+  (`.target-letters` text; a fresh profile shows every letter) → expect a `Redemption` callout and `.fx-beam`.
+- **Fuse:** spread ~15 hard drops across the columns → expect a `Missed: WORD` callout and a `word_missed` event with
+  `reason: "timeout"`.
+- **Report:** after game over the report card shows (`Play again`); click it and expect `.fx-gameover` to be gone.
+- **Returning player / review:** seed `localStorage["english-tetris.learner.v1"]` with due words (`nextDueAt` in the past)
+  → the menu shows `Review N words`; in the run, recall words show `·` blanks and `Reveal the next letter` reveals one.
+- **Learning record:** `recentEvents` (the profile's event list) has one `word_shown` per target and one
+  `word_completed` / `word_missed` per resolved word, each with `quality` and `scaffold`.
 - `resize_window` to `{ width: 375, height: 667 }`, reload, repeat; reset to `desktop` when done.
 
 ## 4. Proof

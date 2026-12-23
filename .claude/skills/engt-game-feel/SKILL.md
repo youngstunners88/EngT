@@ -23,19 +23,31 @@ The board is a stage with a cast. Every meaningful thing that happens is an **ev
 
 ## Recipe: add a new mechanic in 6 steps
 
-1. Rule as a pure function in `hazards.ts` + a quick assertion (see `engt-playtest`).
-2. New `GameEventType` with a one-line comment.
-3. Emit it in `use-game-state.ts` with `intensity` 0..1, `points`, `cells` (snapshot **before** removal), `word`/`wordId` if a word is involved.
-4. In `use-game-fx.ts`: add to `PRIORITY`, the switch (shake level, flash tone, sfx, vibrate, ghosts), and `cueFor` (title + line id).
+1. Rule as a pure function in `lib/engine/hazards.ts` (board rules) or `lib/engine/core.ts` (flow), with a Vitest case
+   beside it (`hazards.test.ts` / `core.test.ts`; seeded random, injected `pickWord`).
+2. New `GameEventType` in `types/game.ts` with a one-line comment.
+3. Emit it from `lib/engine/core.ts` with `intensity` 0..1, `points`, `cells` (snapshot **before** removal), `word`/`wordId`
+   if a word is involved. Count it in `RunStats` if the report card should show it.
+4. In `hooks/use-game-fx.ts`: add to `PRIORITY`, the switch (shake level, flash tone, sfx, vibrate, ghosts), and `cueFor`
+   (title + line id). Callouts hold 1.7 s (2.4 s for the big ones); the card animation follows `holdMs`.
 5. Add 2-3 voiced lines to `data/announcer.json` under a character, run `npm run voice`.
 6. Play it (skill `engt-playtest`) at 1024×768 and 375×667.
 
 ## Tuning numbers (current, change with evidence)
 
-- Gravity ms: easy 800, medium 650, hard 500; −60 per level, floor 90.
+- Gravity ms: easy 800, medium 650, hard 500; −60 per level, floor 90. Review runs use easy pacing.
+- Level = (lines + 2 × words) / 10 + 1.
+- Lock delay 500 ms, up to 15 move/rotate resets (restored on reaching a new lowest row). Spawn delay (hit-stop) 70 ms,
+  170 ms after a clear, 340 ms after a quake / redemption / boss down / perfect clear. Queue shows 3; hold once per piece.
+- Word fuse: 10 + word length pieces (boss 14). "Hurry" voice at 3 left, a tick per piece from 3. Out → `word-timeout`.
+- Boss word every 5 levels: one of the 12 longest words a tier up; snare chance ×2 (cap 30%) until spelled; spelling it
+  wipes 3 rows.
 - Snare chance 5% +1.2%/level, cap 16%. Gem 8%. Danger at stack height 14. Redemption wipes 2 rows.
-- Scores: line 100×lvl, word 500×streak, gem 250×lvl, combo 100×(n−1)×lvl, defuse 300×lvl, redemption 1000×lvl.
-- Shake: sm 2px/0.22s (soft drops, short slams), md 5px (multi-line, words), lg 10px (quake, snare, game over).
+- Scores: lines 100/300/500/800 × lvl; soft drop +1/row, hard drop +2/row; word (300 + 50 × length) × min(streak, 6) ×
+  recall bonus (×1.5 recall, ×1.25 partial, −15% per hint, floor ×0.5), rounded to 10; gem 250 × lvl each, ×2 for two or
+  more at once (jackpot); combo 100 × (n−1) × lvl; defuse 300 × lvl; redemption 1000 × lvl; boss down 2000 × lvl;
+  perfect clear 3000 × lvl (a strike needs ≥ 12 cells on the board first).
+- Shake: sm 2px/0.22s (soft drops, short slams), md 5px (multi-line, words), lg 10px (quake, snare, boss down, game over).
 
 ## Feel rules
 
@@ -49,5 +61,6 @@ The board is a stage with a cast. Every meaningful thing that happens is an **ev
 
 ## Ideas backlog (ranked by fun per hour)
 
-Hold piece + 7-bag (NEXT-SESSION-PROMPT Phase 1), hit-stop 60 ms on quake, slow-mo on redemption, boss word every 5 levels
-(longer word, snare rain until spelled), gem chain (2 gems in one clear = jackpot), music layer switch on combo ≥3.
+Done in the full upgrade (2026-12-11): hold + 7-bag, hit-stop, boss words, gem jackpot, perfect clear, word fuse.
+Next: slow-mo on redemption, music layer switch on combo ≥ 3, T-spin detection (+ a voiced "T-spin!"), a daily
+challenge seed, a small 3D tile atlas (skill `engt-art-pipeline`) with the CSS tiles as fallback.

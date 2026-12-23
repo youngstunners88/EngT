@@ -1,8 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  typescript: {
-    ignoreBuildErrors: true,
-  },
+  // Type errors fail the build (npm run typecheck is the fast way to see them).
   images: {
     unoptimized: true,
   },

@@ -20,6 +20,22 @@ export interface AudioFunctions {
   playBurst: (intensity: number) => void
   playRedemption: () => void
   playHeartbeat: () => void
+  /** Piece stowed in the hold slot. */
+  playHold: () => void
+  /** A piece settled without a hard drop. */
+  playLock: () => void
+  /** Wrong letter typed. */
+  playTypo: () => void
+  /** Right letter typed: the pitch climbs as the word fills in. */
+  playLetter: (index: number, length: number) => void
+  /** A hidden letter revealed. */
+  playHint: () => void
+  /** The word's fuse is nearly out (one tick per piece). */
+  playFuseTick: () => void
+  playBoss: () => void
+  playJackpot: () => void
+  playPerfect: () => void
+  playTimeout: () => void
 }
 
 // Musical note frequencies (in Hz)
@@ -300,6 +316,68 @@ export function useAudio(): AudioFunctions {
       playHeartbeat: () => {
         playTone(55, 0.14, "sine", 0.45)
         playTone(50, 0.16, "sine", 0.35, 170)
+      },
+
+      playHold: () => {
+        playNoise(0.12, 0.12, 1800, 0, "bandpass")
+        playTone(NOTES.E4, 0.08, "triangle", 0.12)
+        playTone(NOTES.B4, 0.1, "triangle", 0.1, 60)
+      },
+
+      playLock: () => {
+        playTone(140, 0.06, "square", 0.06)
+        playNoise(0.05, 0.08, 900)
+      },
+
+      playTypo: () => {
+        playTone(150, 0.12, "square", 0.12)
+        playTone(110, 0.14, "square", 0.1, 60)
+      },
+
+      playLetter: (index: number, length: number) => {
+        const scale = [NOTES.C5, NOTES.D5, NOTES.E5, NOTES.G5, NOTES.A5, NOTES.C6, 1174.66, 1318.51, 1567.98, 1760]
+        const step = Math.min(scale.length - 1, Math.round((index / Math.max(1, length - 1)) * Math.min(length - 1, scale.length - 1)))
+        playTone(scale[step], 0.07, "triangle", 0.14)
+      },
+
+      playHint: () => {
+        playTone(NOTES.A5, 0.18, "sine", 0.16)
+        playTone(NOTES.E5, 0.22, "sine", 0.12, 90)
+      },
+
+      playFuseTick: () => {
+        playTone(1250, 0.04, "square", 0.08)
+        playNoise(0.04, 0.1, 4000, 0, "highpass")
+      },
+
+      /** A boss word arrives: a low brass hit and a drum. */
+      playBoss: () => {
+        playTone(NOTES.C3, 0.7, "sawtooth", 0.16)
+        playTone(155.56, 0.7, "sawtooth", 0.12)
+        playTone(NOTES.G3, 0.7, "sawtooth", 0.1)
+        playNoise(0.5, 0.35, 220)
+        playTone(65, 0.5, "sine", 0.45, 380)
+        playNoise(0.4, 0.3, 200, 380)
+      },
+
+      /** Two or more gems at once: a cascade of coins. */
+      playJackpot: () => {
+        for (let i = 0; i < 9; i++) playTone(1300 + ((i * 377) % 900), 0.16, "sine", 0.16, i * 55)
+        ;[NOTES.C5, NOTES.E5, NOTES.G5, NOTES.C6].forEach((f, i) => playTone(f, 0.3, "triangle", 0.2, 500 + i * 70))
+      },
+
+      /** Board cleared to nothing: a bright fanfare. */
+      playPerfect: () => {
+        const melody = [NOTES.G4, NOTES.C5, NOTES.E5, NOTES.G5, NOTES.C6]
+        melody.forEach((f, i) => playTone(f, 0.25, "triangle", 0.28, i * 90))
+        playChord([NOTES.C5, NOTES.E5, NOTES.G5, NOTES.C6], 1.4, 0.16, 470)
+      },
+
+      /** The word got away: a falling "womp". */
+      playTimeout: () => {
+        playTone(NOTES.G3, 0.22, "triangle", 0.2)
+        playTone(NOTES.E3, 0.22, "triangle", 0.2, 180)
+        playTone(NOTES.C3, 0.45, "triangle", 0.22, 360)
       },
 
       playBackgroundMusic: () => {

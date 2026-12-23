@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useRef } from "react"
+import { useEffect, useState } from "react"
 
 // Background themes that subtly transition over time
 const BACKGROUND_PHASES = [
@@ -70,66 +70,57 @@ interface EvolvingBackgroundProps {
 }
 
 export function EvolvingBackground({ className = "" }: EvolvingBackgroundProps) {
-  const [currentPhase, setCurrentPhase] = useState(0)
-  const [nextPhase, setNextPhase] = useState(1)
-  const [transitionProgress, setTransitionProgress] = useState(0)
-  const [isTransitioning, setIsTransitioning] = useState(false)
-  const startTimeRef = useRef(Date.now())
-  const animationFrameRef = useRef<number>()
+  const [step, setStep] = useState(0)
+  /** The next phase is mounted (underneath its fade). */
+  const [fading, setFading] = useState(false)
+  /** The CSS opacity transition toward the next phase is running. */
+  const [blend, setBlend] = useState(false)
 
-  // Handle phase transitions
+  // Phase changes animate with a 30 s CSS opacity transition: three renders per change, not one per frame.
   useEffect(() => {
+    let raf = 0
+    let settle: ReturnType<typeof setTimeout> | undefined
     const interval = setInterval(() => {
-      setIsTransitioning(true)
-      setNextPhase((prev) => (prev + 1) % BACKGROUND_PHASES.length)
-      
-      // Animate the transition
-      const transitionStart = Date.now()
-      const animateTransition = () => {
-        const elapsed = Date.now() - transitionStart
-        const progress = Math.min(elapsed / TRANSITION_DURATION, 1)
-        setTransitionProgress(progress)
-        
-        if (progress < 1) {
-          animationFrameRef.current = requestAnimationFrame(animateTransition)
-        } else {
-          setCurrentPhase((prev) => (prev + 1) % BACKGROUND_PHASES.length)
-          setTransitionProgress(0)
-          setIsTransitioning(false)
-        }
-      }
-      
-      animationFrameRef.current = requestAnimationFrame(animateTransition)
+      setFading(true)
+      // Mount the next layer at opacity 0 first, then flip to 1 on a later frame so the transition runs.
+      raf = requestAnimationFrame(() => {
+        raf = requestAnimationFrame(() => setBlend(true))
+      })
+      settle = setTimeout(() => {
+        setStep((s) => s + 1)
+        setFading(false)
+        setBlend(false)
+      }, TRANSITION_DURATION)
     }, PHASE_DURATION)
 
     return () => {
       clearInterval(interval)
-      if (animationFrameRef.current) {
-        cancelAnimationFrame(animationFrameRef.current)
-      }
+      cancelAnimationFrame(raf)
+      if (settle) clearTimeout(settle)
     }
   }, [])
 
-  const current = BACKGROUND_PHASES[currentPhase]
-  const next = BACKGROUND_PHASES[nextPhase]
-
-  // Interpolate opacity for smooth transitions
-  const currentOpacity = isTransitioning ? 1 - transitionProgress : 1
-  const nextOpacity = isTransitioning ? transitionProgress : 0
+  const current = BACKGROUND_PHASES[step % BACKGROUND_PHASES.length]
+  const next = BACKGROUND_PHASES[(step + 1) % BACKGROUND_PHASES.length]
+  const isTransitioning = fading
+  // Only while fading: when the phase settles, the swap must be instant.
+  const fade = fading ? { transition: `opacity ${TRANSITION_DURATION}ms linear` } : {}
+  const currentOpacity = blend ? 0 : 1
+  const nextOpacity = blend ? 1 : 0
 
   return (
     <div className={`fixed inset-0 overflow-hidden ${className}`}>
       {/* Current phase background */}
       <div
-        className={`absolute inset-0 bg-gradient-to-br ${current.gradient} transition-opacity duration-1000`}
-        style={{ opacity: currentOpacity }}
+        className={`absolute inset-0 bg-gradient-to-br ${current.gradient}`}
+        style={{ opacity: currentOpacity, ...fade }}
       />
       
       {/* Next phase background (for blending) */}
       {isTransitioning && (
         <div
           className={`absolute inset-0 bg-gradient-to-br ${next.gradient}`}
-          style={{ opacity: nextOpacity }}
+          style={{ opacity: nextOpacity, ...fade }}
         />
       )}
 
@@ -139,6 +130,7 @@ export function EvolvingBackground({ className = "" }: EvolvingBackgroundProps) 
         style={{
           background: `linear-gradient(120deg, ${current.accent1} 0%, transparent 35%, ${current.accent2} 65%, transparent 100%)`,
           opacity: currentOpacity,
+          ...fade,
         }}
       />
 
@@ -162,11 +154,12 @@ export function EvolvingBackground({ className = "" }: EvolvingBackgroundProps) 
           `,
           backgroundSize: "50px 50px",
           opacity: currentOpacity,
+          ...fade,
         }}
       />
 
       {/* Floating orbs - current phase */}
-      <div className="absolute inset-0 overflow-hidden" style={{ opacity: currentOpacity }}>
+      <div className="absolute inset-0 overflow-hidden" style={{ opacity: currentOpacity, ...fade }}>
         <div
           className={`absolute w-96 h-96 rounded-full ${current.orbColor1} blur-3xl animate-float`}
           style={{
@@ -207,7 +200,7 @@ export function EvolvingBackground({ className = "" }: EvolvingBackgroundProps) 
 
       {/* Floating orbs - next phase (for blending) */}
       {isTransitioning && (
-        <div className="absolute inset-0 overflow-hidden" style={{ opacity: nextOpacity }}>
+        <div className="absolute inset-0 overflow-hidden" style={{ opacity: nextOpacity, ...fade }}>
           <div
             className={`absolute w-96 h-96 rounded-full ${next.orbColor1} blur-3xl animate-float`}
             style={{

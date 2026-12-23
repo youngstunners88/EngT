@@ -4,7 +4,7 @@
  * Feedback layer: turns engine events (GameState.events) and state changes into the board's personality:
  * shakes, flashes, burst ghosts, drop trails, score pop-ups, the redemption light, the danger heartbeat,
  * haptics, and voiced callouts from the cast (data/announcer.json): the Announcer, the Quake, the Snare,
- * the Gem, the Light and the Stack.
+ * the Gem, the Light and the Stack. Also the boss word, jackpots, perfect clears and the word fuse.
  *
  * Reads game state only; never changes it. Shared by both shells so desktop and mobile stay in step.
  */
@@ -21,6 +21,8 @@ export interface Callout {
   title: string
   line: string
   tone: FxTone
+  /** How long the card stays up; its CSS animation is timed to it. */
+  holdMs: number
 }
 
 export interface Popup {
@@ -54,8 +56,13 @@ const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]
 
 /** Highest priority event in a batch gets the callout and the voice. */
 const PRIORITY: Record<GameEvent["type"], number> = {
+  "boss-down": 10,
   redemption: 10,
+  perfect: 10,
+  boss: 9,
   snare: 9,
+  "word-timeout": 8,
+  jackpot: 8,
   defused: 8,
   "word-burst": 7,
   "letter-strike": 7,
@@ -65,6 +72,8 @@ const PRIORITY: Record<GameEvent["type"], number> = {
   danger: 3,
   relief: 2,
   crash: 0,
+  lock: 0,
+  hold: 0,
 }
 
 function vibrate(pattern: number | number[]) {
@@ -91,6 +100,17 @@ function cueFor(e: GameEvent): Cue | null {
   switch (e.type) {
     case "redemption":
       return { lineId: r("redemption-"), title: `Redemption +${e.points ?? 0}`, tone: "white", thenWordId: e.wordId, suffix: (e.word ?? "").toUpperCase() }
+    case "boss-down":
+      return { lineId: r("boss-down-"), title: `Boss down +${e.points ?? 0}`, tone: "white", thenWordId: e.wordId, suffix: (e.word ?? "").toUpperCase() }
+    case "boss":
+      return { lineId: r("boss-"), title: "Boss word!", tone: "violet", thenWordId: e.wordId, suffix: (e.word ?? "").toUpperCase() }
+    case "perfect":
+      return { lineId: r("perfect-"), title: `Perfect clear +${e.points ?? 0}`, tone: "white" }
+    case "jackpot":
+      return { lineId: r("jackpot-"), title: `Jackpot ×${e.count ?? 2} +${e.points ?? 0}`, tone: "gold" }
+    case "word-timeout":
+      // Say the word that got away: hearing it again is part of learning it.
+      return { lineId: r("timeout-"), title: `Missed: ${(e.word ?? "").toUpperCase()}`, tone: "red", thenWordId: e.wordId }
     case "snare":
       return { lineId: e.brokeStreak ? r("snare-streak-") : r("snare-"), title: "Snared!", tone: "red" }
     case "defused":
@@ -146,6 +166,7 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
         title: cue.title,
         line: cue.suffix ? `${line.text} ${cue.suffix}` : line.text,
         tone: cue.tone,
+        holdMs,
       }
       setCallout(c)
       later(() => setCallout((cur) => (cur?.key === c.key ? null : cur)), holdMs)
@@ -165,7 +186,18 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
 
   // ── Engine events ──────────────────────────────────────────────────────
   useEffect(() => {
-    if (gameState.eventSeq < lastSeenRef.current) lastSeenRef.current = 0 // reset
+    if (gameState.eventSeq < lastSeenRef.current) {
+      // A new game (restart): drop whatever the old one left on screen, including queued callouts.
+      lastSeenRef.current = 0
+      timersRef.current.forEach(clearTimeout)
+      timersRef.current = []
+      setCallout(null)
+      setPopups([])
+      setGhosts(new Map())
+      setTrail(null)
+      setBeamKey(null)
+      setFlash(null)
+    }
     const fresh = gameState.events.filter((e) => e.id > lastSeenRef.current)
     if (fresh.length === 0) return
     lastSeenRef.current = gameState.eventSeq
@@ -238,18 +270,64 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
           sfx(() => audio.playRedemption())
           vibrate([30, 60, 30, 60, 120])
           break
+        case "boss-down":
+          bump(3)
+          flashTone = "white"
+          ghost(e, "white")
+          setBeamKey(e.id)
+          later(() => setBeamKey((k) => (k === e.id ? null : k)), 1300)
+          sfx(() => {
+            audio.playRedemption()
+            audio.playBurst(1)
+          })
+          vibrate([40, 50, 40, 50, 160])
+          break
+        case "boss":
+          bump(2)
+          flashTone = flashTone ?? "violet"
+          sfx(() => audio.playBoss())
+          vibrate([80, 40, 80])
+          break
+        case "perfect":
+          bump(2)
+          flashTone = "white"
+          sfx(() => audio.playPerfect())
+          vibrate([20, 40, 20, 40, 20, 40, 120])
+          break
+        case "jackpot":
+          bump(2)
+          flashTone = flashTone ?? "gold"
+          sfx(() => audio.playJackpot())
+          vibrate([10, 20, 10, 20, 10, 20, 60])
+          break
+        case "word-timeout":
+          bump(1)
+          flashTone = flashTone ?? "red"
+          sfx(() => audio.playTimeout())
+          vibrate(60)
+          break
+        case "lock":
+          sfx(() => audio.playLock())
+          break
+        case "hold":
+          sfx(() => audio.playHold())
+          break
         case "danger":
           flashTone = flashTone ?? "violet"
           break
         case "relief":
           break
       }
-      if (e.points && e.type !== "crash") popup(`+${e.points}`, e.type === "redemption" ? "white" : e.type === "combo" ? "violet" : "gold")
+      if (e.points && e.type !== "crash") {
+        const big = e.type === "redemption" || e.type === "boss-down" || e.type === "perfect"
+        popup(`+${e.points}`, big ? "white" : e.type === "combo" ? "violet" : e.type === "letter-strike" ? "cyan" : "gold")
+      }
     }
 
     const top = [...fresh].sort((a, b) => PRIORITY[b.type] - PRIORITY[a.type])[0]
     const cue = cueFor(top)
-    if (cue) announce(top.id, cue, PRIORITY[top.type], top.type === "redemption" ? 2400 : 1700)
+    const long = top.type === "redemption" || top.type === "boss-down" || top.type === "boss"
+    if (cue) announce(top.id, cue, PRIORITY[top.type], long ? 2400 : 1700)
 
     if (shakeLevel > 0) setShake({ key: top.id, level: shakeLevel === 3 ? "lg" : shakeLevel === 2 ? "md" : "sm" })
     if (flashTone) {
@@ -282,6 +360,16 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
     }
   }, [gameState.level, gameState.streak, gameState.gameOver, announce, later])
 
+  // ── The word's fuse: a tick per piece once it is nearly out, and one warning per word ──
+  const fuseRef = useRef({ fuse: gameState.fuse, word: gameState.targetWord.id })
+  useEffect(() => {
+    const prev = fuseRef.current
+    fuseRef.current = { fuse: gameState.fuse, word: gameState.targetWord.id }
+    if (gameState.gameOver || prev.word !== gameState.targetWord.id || gameState.fuse >= prev.fuse) return
+    if (gameState.fuse <= 3 && audioEnabled) audio.playFuseTick()
+    if (gameState.fuse === 3) announcer.say(pick(linesWithPrefix("fuse-")).id, { priority: 3 })
+  }, [gameState.fuse, gameState.targetWord.id, gameState.gameOver, audioEnabled, audio, announcer])
+
   // ── The stack's heartbeat while in danger ─────────────────────────────
   useEffect(() => {
     if (!gameState.danger || isPaused || gameState.gameOver || !audioEnabled) return
@@ -295,18 +383,21 @@ export function useGameFx(gameState: GameState, { audio, audioEnabled, isPaused,
 
 /**
  * 3-2-1-GO before each run. While `active`, the shell holds the engine paused.
- * `runKey` changes on every restart.
+ * `runKey` changes on every restart. `intro` is a line spoken first (e.g. the review-mode welcome).
  */
-export function useCountdown(runKey: number, announcer: AnnouncerApi) {
-  const [count, setCount] = useState<string | null>("3")
+export function useCountdown(runKey: number, announcer: AnnouncerApi, intro?: string) {
+  const [count, setCount] = useState<string | null>(intro ? "" : "3")
   const sayRef = useRef(announcer.say)
   sayRef.current = announcer.say
   useEffect(() => {
+    setCount(intro ? "" : "3") // hold the engine from the very first frame of a restart
+    const lead = intro ? 2200 : 0
     const steps: [string, string, number][] = [
-      ["3", "go-3", 0],
-      ["2", "go-2", 650],
-      ["1", "go-1", 1300],
-      ["GO!", "go", 1950],
+      ...(intro ? [["", intro, 0] as [string, string, number]] : []),
+      ["3", "go-3", lead],
+      ["2", "go-2", lead + 650],
+      ["1", "go-1", lead + 1300],
+      ["GO!", "go", lead + 1950],
     ]
     const timers = steps.map(([label, id, at]) =>
       setTimeout(() => {
@@ -314,8 +405,9 @@ export function useCountdown(runKey: number, announcer: AnnouncerApi) {
         sayRef.current(id, { priority: 10 })
       }, at),
     )
-    timers.push(setTimeout(() => setCount(null), 2500))
+    timers.push(setTimeout(() => setCount(null), lead + 2500))
     return () => timers.forEach(clearTimeout)
-  }, [runKey])
+  }, [runKey, intro])
+  // "" = the intro is playing: nothing drawn yet, but the engine still waits.
   return { count, active: count !== null && count !== "GO!" }
 }

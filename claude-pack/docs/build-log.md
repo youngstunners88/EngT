@@ -75,3 +75,64 @@ The owner confirmed the 8 tracks are theirs. Downloaded, stripped metadata, loud
 encoded 128 kbps → `public/audio/music/track-0..7.mp3` (21 MB, was 29 MB). `hooks/use-background-music.ts` now serves them
 locally: music works offline and no longer depends on Vercel. Files: hook, `LICENCES.md`, `claude-pack/creative-tools/CONTEXT.md`,
 skill `engt-music-sfx`, `hooks/CONTEXT.md`.
+
+## 2026-12-11 — Full upgrade: modern engine, recall-based learning, review and progress screens, hardening
+
+**Why** — the owner asked for a full upgrade of the game. Scope came from the open follow-ups above, the `engt-game-feel`
+backlog and `planning/layer3-roadmap.md` (hints, timing, timeouts, review).
+
+**Change**
+- **Engine** (`lib/engine/core.ts`, new, pure; `hooks/use-game-state.ts` is now a thin clock around it): SRS rotation with
+  wall kicks, 7-bag, hold (Shift / Hold button), 3-piece preview, lock delay 500 ms with 15 move resets, hit-stop spawn
+  delays, soft/hard drop points, guideline line table, an engine clock that stops while paused or counting down.
+  The frame loop only sets React state when the engine has something due (spawn, gravity, lock), not every frame.
+- **Word rules**: a fuse per word (10 + length pieces) → `word-timeout`; boss word every 5 levels (longest words a tier
+  up, snare rain, 3-row wipe); gem jackpot; perfect clear; word points scale with length, streak and a recall bonus;
+  recent targets are not repeated; queued pieces are re-lettered when the target changes.
+- **Learning**: 150 words (was 30) with examples and topics, all pronounced; SM-2 graded attempts (quality 0-5 from
+  outcome, hints, typos, listening, speed); recall scaffolds (full → partial → recall) with hints and auto-reveal after
+  3 typos (typos no longer wipe the typed word); review mode across lists; new-word pacing; day streaks and best scores;
+  a game over only counts against a word the player had ≥ 3 pieces for. Old saves load through `migrateProfile`;
+  an unreadable save is backed up before reset.
+- **Screens**: redesigned menu (player card, review run, level progress, best scores), word collection, end-of-run report
+  card, word panel with Listen / Hint / fuse / blanked example, hold and next boxes, a phone layout with side columns
+  (board 209×419 px at 375×667, was ~158×316), a shared keyboard hook with its own key repeat (DAS 170 / ARR 50 ms,
+  same as the touch pad), saved sound / music / voice switches, auto-pause when the tab is hidden.
+- **Feel**: coloured pieces, burst ghosts on their own layer (fixes the hidden line-clear ghosts), boss frame, typo
+  shake, fuse tick and warning, new SFX (hold, lock, typo, letter ticks, hint, boss, jackpot, perfect, timeout),
+  16 new voiced lines (boss, boss down, timeout, fuse, jackpot, perfect, new best, review intro) + 120 word clips.
+- **Hardening**: both API routes validate and cap input with zod — the coach only lets the game's own words reach the
+  prompt (server-side definitions), the TTS route takes ≤ 200 characters and allowlisted voice ids (an id used to be
+  pasted into the upstream URL path) and no longer echoes upstream errors; type errors now fail the build; the broken
+  `lint` script (ESLint not installed) is replaced by `npm run check`; the background fades phases with CSS instead of
+  per-frame React state; duplicate React keys in the fx overlay fixed; restart clears the old game's callouts.
+- **Tests**: Vitest added — 75 tests: engine (27), hazards (16), mastery / scaffolds / migration / vocabulary (25),
+  API input checks (7).
+- **Icons**: the v0 logo and `placeholder*` files replaced by an EngT icon (letter tiles ENG / T) rendered from one SVG
+  master to favicon, apple-touch, 192, 512 and maskable PNGs; `app/manifest.ts`; `viewport-fit=cover` so the phone
+  shell's safe-area padding works.
+
+**Files** — `lib/engine/core.ts` (+ tests), `lib/engine/hazards.ts` (+ tests), `lib/mastery.ts` (+ tests),
+`lib/scaffold.ts`, `lib/learner-store.ts`, `types/game.ts`, `types/learner.ts`, `data/words.ts`, `data/pieces.ts`,
+`data/announcer.json`, hooks `use-announcer`, `use-audio`, `use-game-fx`, `use-game-session`, `use-game-state`,
+`use-learner`, `use-learning-session` (new: `use-keyboard-controls`, `use-settings`), `components/arena-hud.tsx`, `game-board.tsx`, `board-fx.tsx`, `touch-pad.tsx`, both shells,
+`main-menu.tsx`, `evolving-background.tsx`, new `session-report.tsx` and `word-collection.tsx`, `app/page.tsx`,
+`app/layout.tsx`, `app/manifest.ts`, `app/globals.css`, both API routes (+ `app/api/routes.test.ts`), `next.config.mjs`,
+`package.json`, `vitest.config.ts`, `public/` (icons, 136 clips), README, LICENCES, CLAUDE.md, CONTEXT files, skills
+`engt-game-feel` and `engt-playtest`.
+
+**Verified** — `npm run typecheck` 0 errors; `npm test` 75/75; `npm run build` passes. Scripted Playwright runs on the
+production build at 1280×800, 1024×768 and 375×667: menu → briefing → game → strike → hold (typo / hint / listen by
+keyboard on desktop) → buried → report → play again; no page scroll on any game screen or the report (the phone menu
+scrolls, its buttons are above the fold); `recentEvents` hold one shown + one graded attempt per word with `quality` and
+`scaffold`; voice clips requested in order (countdown, strike + word, danger, game over, new best). On the dev server:
+review run from a seeded profile (recall blanks, hint reveal, day streak 3 → 4), word collection and word card, fuse
+timeout ("Missed: <word>" callout + `word_missed` timeout event), danger, redemption beam, pause overlay. API input
+checks with curl against the dev server (400 / 413 cases); one live ElevenLabs call returned audio.
+
+**Not verified** — how the new clips and SFX sound (ffmpeg only: the 16 new lines measure mean −15.4 to −19.6 dB, peaks
+≤ −1.6 dB); real phones (emulated viewport only); the boss word in a live run (covered by engine tests, too slow to reach
+by script); the coach with a live AI key.
+
+**Follow-up** — slow-mo on redemption, combo music layer, T-spins, daily challenge seed; the coach could read the new
+attempt data (hints, typos, timeouts); `@vercel/analytics` 404s under `next start` outside Vercel (harmless).

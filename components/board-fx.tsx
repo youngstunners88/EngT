@@ -54,21 +54,21 @@ export function BoardFxOverlay({ fx }: { fx?: FxState }) {
   if (!fx) return null
   return (
     <div className="absolute inset-0 pointer-events-none overflow-hidden rounded-[4cqw]">
-      {fx.flash && <div key={fx.flash.key} className={`absolute inset-0 fx-flash fx-flash-${fx.flash.tone}`} />}
-      {fx.beamKey !== null && <div key={fx.beamKey} className="fx-beam" />}
+      {/* Keys are prefixed: a flash and a beam can come from the same event (same id). */}
+      {fx.flash && <div key={`flash-${fx.flash.key}`} className={`absolute inset-0 fx-flash fx-flash-${fx.flash.tone}`} />}
+      {fx.beamKey !== null && <div key={`beam-${fx.beamKey}`} className="fx-beam" />}
       {fx.callout && <CalloutCard callout={fx.callout} />}
     </div>
   )
 }
 
 function CalloutCard({ callout }: { callout: Callout }) {
-  const long = callout.tone === "white" && callout.title.startsWith("Redemption")
   return (
     <div className="absolute inset-x-0 top-[18%] flex justify-center px-2" role="status" aria-live="polite">
       <div
         key={callout.key}
         className={`fx-callout bg-gradient-to-r ${TONE_STYLE[callout.tone]} border shadow-2xl rounded-xl text-center px-[4cqw] py-[2cqw] max-w-[92%]`}
-        style={{ ["--fx-callout-ms" as string]: long ? "2.2s" : "1.6s" }}
+        style={{ ["--fx-callout-ms" as string]: `${Math.max(1000, callout.holdMs - 100)}ms` }}
       >
         <div className="uppercase tracking-[0.18em] opacity-70 font-semibold text-[clamp(8px,2.6cqw,12px)]">
           {callout.speaker}

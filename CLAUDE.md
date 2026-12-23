@@ -11,14 +11,15 @@ Folder structure is the architecture: every folder below has a `CONTEXT.md` that
 ```bash
 npm install          # React 18 is pinned on purpose: Next 14 requires it
 npm run dev          # http://localhost:3000  (Claude Browser preview: "engt-dev" on :3123)
-npm run typecheck    # must be 0 errors — next.config ignores type errors at build, so this is the real gate
+npm run typecheck    # must be 0 errors (the build also fails on type errors)
+npm test             # Vitest: engine, mastery, store migration, API input checks (npm run check = both)
 npm run build
 npm run voice        # re-render announcer + word clips (Piper, offline) after editing data/announcer.json or words
 ```
 
 No env vars are needed to play. `.env.example` lists the optional ones (coach AI, ElevenLabs).
 
-**Done means:** typecheck clean, build passes, and the flow menu → briefing → game → game over → restart
+**Done means:** typecheck clean, tests pass, build passes, and the flow menu → briefing → game → game over → report → restart
 works in the browser at **desktop width and at 375px mobile**. Check learning changes by reading
 `localStorage["english-tetris.learner.v1"]` (events, wordStats) after playing.
 
@@ -30,8 +31,8 @@ Dependencies point **down only**. A layer never imports from a layer above it.
 |---|---|---|---|---|
 | 5 | **Screens** | `app/page.tsx`, `components/*` | Layout, which screen is showing, wiring hooks to UI, input events | Hold game rules, mastery math, storage calls or fetches to third parties |
 | 4 | **Bridge** | `hooks/use-learning-session.ts` | Turning game events into learner events; giving the engine an SM-2 word picker | Render anything; know board geometry |
-| 3 | **Learner model** | `hooks/use-learner.ts`, `lib/mastery.ts`, `lib/learner-store.ts`, `types/learner.ts` | Mastery, review scheduling, profile persistence (the only code that touches localStorage) | Know about pieces, boards or React UI |
-| 2 | **Game engine** | `hooks/use-game-state.ts`, `data/pieces.ts`, `types/game.ts` | Board, pieces, gravity, clears, scoring, pause | Import the learner model, play sound, call the network. Word choice is **injected** via `pickWord` |
+| 3 | **Learner model** | `hooks/use-learner.ts`, `lib/mastery.ts`, `lib/scaffold.ts`, `lib/learner-store.ts`, `types/learner.ts` | Mastery, review scheduling, profile persistence (the only code that touches localStorage) | Know about pieces, boards or React UI |
+| 2 | **Game engine** | `lib/engine/*` (pure), `hooks/use-game-state.ts`, `data/pieces.ts`, `types/game.ts` | Board, pieces, gravity, clears, scoring, pause | Import the learner model, play sound, call the network. Word choice is **injected** via `pickWord` |
 | 1 | **Content** | `data/words.ts` | The vocabulary lists | Contain logic |
 | — | **Feedback** (side layer) | `hooks/use-audio.ts`, `use-background-music.ts`, `use-speech.ts`, `use-elevenlabs-voice.ts`, `components/particle-effects.tsx` | Sound, voice, particles | Change game state |
 | — | **Server boundary** | `app/api/*` | All secrets and all third-party AI/TTS calls | Be required for play — every route has a working fallback |
@@ -42,9 +43,9 @@ Assets made with creative-hub tools enter **only** through `public/` (see §4).
 
 | If the task is about… | Read first | Touch | Use | Done when |
 |---|---|---|---|---|
-| Falling, rotation, clears, scoring, speed, pause | `hooks/CONTEXT.md`, `claude-pack/gameplay/core-loop.md` | `hooks/use-game-state.ts` | skill `claude-pack/skills/game-designer-skill.md` | Feel unchanged unless intended; tested desktop **and** mobile |
-| Keyboard / touch / typing input | `components/CONTEXT.md`, `claude-pack/gameplay/controls-and-accessibility.md` | the two shells, `mobile-controls.tsx`, `hooks/use-touch-controls.ts` | — | Letters still type; Esc pauses; phone keyboard opens on tap |
-| Which word appears next, review timing, mastery | `lib/CONTEXT.md`, `claude-pack/curriculum/` | `lib/mastery.ts` | skill `claude-pack/skills/adaptive-learning-skill.md` | Existing localStorage profiles still load |
+| Falling, rotation, clears, scoring, speed, pause | `hooks/CONTEXT.md`, `lib/CONTEXT.md`, `claude-pack/gameplay/core-loop.md` | `lib/engine/core.ts` (+ its tests), `hooks/use-game-state.ts` | skill `claude-pack/skills/game-designer-skill.md` | Feel unchanged unless intended; tested desktop **and** mobile |
+| Keyboard / touch / typing input | `components/CONTEXT.md`, `claude-pack/gameplay/controls-and-accessibility.md` | `hooks/use-keyboard-controls.ts`, `components/touch-pad.tsx`, `hooks/use-touch-controls.ts`, typing in `hooks/use-game-session.ts` | — | Letters still type; Esc pauses; phone keyboard opens on tap |
+| Which word appears next, review timing, mastery, scaffolds | `lib/CONTEXT.md`, `claude-pack/curriculum/` | `lib/mastery.ts`, `lib/scaffold.ts` (+ `lib/mastery.test.ts`) | skill `claude-pack/skills/adaptive-learning-skill.md` | Existing localStorage profiles still load |
 | What gets recorded, events, telemetry | `hooks/CONTEXT.md`, `claude-pack/ai-learning-engine/telemetry.md` | `hooks/use-learning-session.ts`, `types/learner.ts` | skill `claude-pack/skills/telemetry-architect-skill.md` | Each word is counted once (no StrictMode doubles) |
 | Coach briefing text / AI | `app/api/CONTEXT.md`, `claude-pack/planning/security-and-api-policy.md` | `app/api/coach/briefing/route.ts`, `components/learner-briefing.tsx` | `claude-api` skill for model/SDK questions | Works with **no** key (fallback) and with a key |
 | Voice / TTS | `app/api/CONTEXT.md` | `app/api/elevenlabs/speak/route.ts`, `hooks/use-elevenlabs-voice.ts` | — | Browser speech takes over when the API fails |

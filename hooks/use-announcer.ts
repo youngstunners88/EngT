@@ -25,9 +25,9 @@ export function lineById(id: string): AnnouncerLine | undefined {
 export function speakerName(character: string): string {
   return CHARACTERS[character]?.name ?? "The Announcer"
 }
-/** Ids that start with a prefix, e.g. "snare-" → snare-1..3. */
+/** Numbered variants of a line, e.g. "snare-" → snare-1..3 (not snare-streak-1: the rest must be digits). */
 export function linesWithPrefix(prefix: string): AnnouncerLine[] {
-  return [...LINES.values()].filter((l) => l.id.startsWith(prefix) && /-\d+$/.test(l.id))
+  return [...LINES.values()].filter((l) => l.id.startsWith(prefix) && /^\d+$/.test(l.id.slice(prefix.length)))
 }
 
 const lineUrl = (id: string) => `/audio/voice/${id}.mp3`
@@ -43,8 +43,11 @@ export interface AnnouncerApi {
   speaking: boolean
 }
 
-export function useAnnouncer(onSpeakingChange?: (speaking: boolean) => void): AnnouncerApi {
-  const [enabled, setEnabled] = useState(true)
+export function useAnnouncer(
+  onSpeakingChange?: (speaking: boolean) => void,
+  { initialEnabled = true, preload = true }: { initialEnabled?: boolean; preload?: boolean } = {},
+): AnnouncerApi {
+  const [enabled, setEnabled] = useState(initialEnabled)
   const [speaking, setSpeaking] = useState(false)
   const cacheRef = useRef(new Map<string, HTMLAudioElement>())
   const currentRef = useRef<{ el: HTMLAudioElement; priority: number } | null>(null)
@@ -65,8 +68,8 @@ export function useAnnouncer(onSpeakingChange?: (speaking: boolean) => void): An
 
   // Warm the cache with every line so the first callout isn't late.
   useEffect(() => {
-    for (const id of LINES.keys()) clip(lineUrl(id))
-  }, [clip])
+    if (preload) for (const id of LINES.keys()) clip(lineUrl(id))
+  }, [clip, preload])
 
   const setTalking = useCallback((v: boolean) => {
     setSpeaking(v)

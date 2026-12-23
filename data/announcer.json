@@ -55,6 +55,25 @@
     { "id": "danger-2", "character": "stack", "text": "Spell your way out. Now." },
     { "id": "danger-3", "character": "stack", "text": "Getting crowded up here." },
     { "id": "game-over-1", "character": "stack", "text": "The stack wins. This time." },
-    { "id": "game-over-2", "character": "stack", "text": "Buried. Go again?" }
+    { "id": "game-over-2", "character": "stack", "text": "Buried. Go again?" },
+
+    { "id": "boss-1", "character": "announcer", "text": "Boss word incoming!" },
+    { "id": "boss-2", "character": "announcer", "text": "Here comes a big one. Spell it fast!" },
+    { "id": "boss-3", "character": "snare", "text": "The boss is here. And it brought friends." },
+    { "id": "boss-down-1", "character": "light", "text": "The boss falls. Three rows of light!" },
+    { "id": "boss-down-2", "character": "light", "text": "Boss defeated. The board can breathe." },
+
+    { "id": "timeout-1", "character": "stack", "text": "Too slow. That word got away." },
+    { "id": "timeout-2", "character": "stack", "text": "Missed it. It will be back." },
+    { "id": "timeout-3", "character": "stack", "text": "The fuse burned out." },
+    { "id": "fuse-1", "character": "announcer", "text": "Hurry! Three pieces left!" },
+    { "id": "fuse-2", "character": "announcer", "text": "Quick! The word is slipping away!" },
+
+    { "id": "jackpot-1", "character": "gem", "text": "Jackpot! Double the treasure!" },
+    { "id": "jackpot-2", "character": "gem", "text": "Gems, gems, gems!" },
+    { "id": "perfect-1", "character": "announcer", "text": "Perfect clear! Not a block left!" },
+    { "id": "perfect-2", "character": "announcer", "text": "Spotless! The board is empty!" },
+    { "id": "best-1", "character": "announcer", "text": "New high score!" },
+    { "id": "review-1", "character": "light", "text": "Review time. Old words, coming back to you." }
   ]
 }
