@@ -3,7 +3,7 @@
 /**
  * Desktop shell: layout + keyboard only. Everything else lives in hooks/use-game-session.ts.
  * The whole arena fits the window (h-dvh, no page scroll); the board sizes itself to the middle column.
- * Keys: ← → move · ↑ rotate · ↓ soft · Space slam · Esc pause · A–Z type · hold Enter = Say it!
+ * Keys: ← → move · ↑ rotate · ↓ soft · Space slam · tap Shift = hold · Esc pause · A–Z type · hold Enter = Say it!
  */
 import { useEffect, useRef } from "react"
 import { GameBoard } from "./game-board"
@@ -36,9 +36,16 @@ export function TetrisGame({ difficulty, onBackToMenu, learner }: TetrisGameProp
   const { gameState, controls } = g
   const arenaRef = useRef<HTMLElement>(null)
   usePunch(arenaRef, g.fx.punch)
+  /** Shift pressed and released on its own = Hold. Shift used for a capital letter is not a hold. */
+  const shiftTap = useRef(false)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Shift") {
+        if (!e.repeat) shiftTap.current = true
+        return
+      }
+      shiftTap.current = false
       if (g.tutorial) return
       if (gameState.gameOver) {
         if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) g.restart()
@@ -76,6 +83,11 @@ export function TetrisGame({ difficulty, onBackToMenu, learner }: TetrisGameProp
     }
     const onUp = (e: KeyboardEvent) => {
       if (e.key === "Enter") g.talkStop()
+      if (e.key === "Shift") {
+        const tap = shiftTap.current
+        shiftTap.current = false
+        if (tap && !g.tutorial && !gameState.gameOver && !g.isPaused) controls.hold()
+      }
     }
     window.addEventListener("keydown", onKey)
     window.addEventListener("keyup", onUp)
@@ -189,9 +201,31 @@ export function TetrisGame({ difficulty, onBackToMenu, learner }: TetrisGameProp
             <Heat gameState={gameState} />
           </div>
           <BossBar gameState={gameState} />
-          <div className="rounded-2xl border border-white/10 bg-slate-950/60 backdrop-blur-md px-4 py-3 flex items-center justify-between">
-            <span className="text-[10px] uppercase tracking-widest text-white/45">Next</span>
-            <NextPiece piece={gameState.nextPiece} size={18} />
+          <div className="rounded-2xl border border-white/10 bg-slate-950/60 backdrop-blur-md grid grid-cols-2 divide-x divide-white/10">
+            <button
+              type="button"
+              onClick={controls.hold}
+              // Don't take focus on click: Space / Enter must keep driving the game, not re-press this button.
+              onMouseDown={(e) => e.preventDefault()}
+              disabled={gameState.holdUsed || gameState.gameOver}
+              title="Hold (tap Shift)"
+              aria-label={gameState.holdPiece ? "Hold: swap the falling piece with the held one" : "Hold: put the falling piece aside"}
+              className="min-w-0 rounded-l-2xl px-3 py-3 flex items-center justify-between gap-2 text-left transition hover:bg-white/5 disabled:hover:bg-transparent disabled:cursor-default"
+            >
+              <span className="text-[10px] uppercase tracking-widest text-white/45 leading-tight">
+                Hold
+                <span className="block normal-case tracking-normal text-white/30">Shift</span>
+              </span>
+              {gameState.holdPiece ? (
+                <NextPiece piece={gameState.holdPiece} size={16} dim={gameState.holdUsed} />
+              ) : (
+                <span className="text-[10px] text-white/25">empty</span>
+              )}
+            </button>
+            <div className="min-w-0 px-3 py-3 flex items-center justify-between gap-2">
+              <span className="text-[10px] uppercase tracking-widest text-white/45">Next</span>
+              <NextPiece piece={gameState.nextPiece} size={16} />
+            </div>
           </div>
           <WordBook gameState={gameState} />
         </aside>

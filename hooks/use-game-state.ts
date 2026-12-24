@@ -2,7 +2,8 @@
 
 /**
  * Engine hook (layer 2): React state + timers around the pure rules in `lib/engine/rules.ts`.
- * Owns gravity, hit-stop (`freeze`), time scale (Summon slow-down and Fever slow-mo) and the Fever timer.
+ * Owns gravity, hit-stop (`freeze`), time scale (Summon slow-down and Fever slow-mo), the Fever timer and the engine
+ * clock the lock delay runs on (ms of play: it stops while paused or frozen).
  * Never imports the learner model, audio or animation libraries. Word choice is injected via `pickWord`.
  */
 import { useState, useEffect, useCallback, useRef } from "react"
@@ -28,6 +29,9 @@ export interface UseGameStateOptions {
   /** Director knobs (injected by the bridge): fuse offset, snare multiplier, gravity scale (> 1 = faster). */
   tune?: () => { fuseDelta: number; snareMult: number; gravityScale: number }
 }
+
+/** Longest stretch of wall time one clock step may count as play (a stalled or background tab is not play). */
+const MAX_STEP_MS = 250
 
 /** Gravity interval for a level, before time scaling. */
 function baseDropMs(difficulty: R.Difficulty, level: number) {
@@ -65,6 +69,17 @@ export function useGameState(difficulty: R.Difficulty, options: UseGameStateOpti
   /** Fever remaining (pausable). */
   const feverRef = useRef(0)
   const seenEventRef = useRef(0)
+  /**
+   * Engine clock for the lock delay: milliseconds of play, not counting pauses or hit-stop. `t` is play time at the last
+   * tick, `wall` the wall time it was taken; `clockNow()` adds the time since then, so a move is stamped when it happens,
+   * not up to a tick (or a busy frame) earlier.
+   */
+  const clockRef = useRef({ t: 0, wall: Date.now() })
+  const clockNow = useCallback(() => {
+    const c = clockRef.current
+    if (pausedRef.current || freezeRef.current > 0) return c.t
+    return c.t + Math.min(Math.max(Date.now() - c.wall, 0), MAX_STEP_MS)
+  }, [])
 
   const update = useCallback((fn: (s: GameState) => GameState) => setGameState(fn), [])
 
@@ -89,27 +104,29 @@ export function useGameState(difficulty: R.Difficulty, options: UseGameStateOpti
   const movePiece = useCallback(
     (direction: "left" | "right" | "down") => {
       if (pausedRef.current) return
-      if (direction === "down") lastDropRef.current = Date.now()
-      update((s) => {
-        const p = s.currentPiece
-        if (!p || s.gameOver) return s
-        const dc = direction === "left" ? -1 : direction === "right" ? 1 : 0
-        const dr = direction === "down" ? 1 : 0
-        if (R.fits(p, p.row + dr, p.col + dc, s.board)) return { ...s, currentPiece: { ...p, row: p.row + dr, col: p.col + dc } }
-        // lockPiece is pure and a no-op without a piece, so locking inside the updater is safe.
-        return direction === "down" ? R.lockPiece(s, depsRef.current) : s
-      })
+      const t = clockNow()
+      if (direction === "down") {
+        lastDropRef.current = Date.now()
+        // A grounded piece doesn't lock on a soft drop: it waits out the lock delay (Space locks at once).
+        update((s) => R.fall(s, t))
+        return
+      }
+      update((s) => R.shift(s, direction === "left" ? -1 : 1, t))
     },
-    [update],
+    [update, clockNow],
   )
 
   const rotatePiece = useCallback(() => {
     if (pausedRef.current) return
-    update((s) => {
-      if (!s.currentPiece || s.gameOver) return s
-      const r = R.rotate(s.currentPiece, s.board)
-      return r ? { ...s, currentPiece: r } : s
-    })
+    const t = clockNow()
+    update((s) => R.turn(s, t))
+  }, [update, clockNow])
+
+  /** Hold: swap the falling piece with the held one (once per piece). The piece coming in gets a full gravity step. */
+  const holdPiece = useCallback(() => {
+    if (pausedRef.current) return
+    lastDropRef.current = Date.now()
+    update((s) => R.hold(s, depsRef.current))
   }, [update])
 
   const dropPiece = useCallback(() => movePiece("down"), [movePiece])
@@ -165,22 +182,29 @@ export function useGameState(difficulty: R.Difficulty, options: UseGameStateOpti
   const stateRef = useRef(gameState)
   stateRef.current = gameState
 
-  // Game loop: 50 ms tick; gravity interval scaled by Summon and Fever; hit-stop holds it.
+  // Game loop: 50 ms tick; gravity interval scaled by Summon and Fever; hit-stop holds it. The lock delay is checked
+  // every tick on the engine clock, so a grounded piece locks LOCK_DELAY_MS after its last move whatever the gravity.
   useEffect(() => {
     let last = Date.now()
     const id = setInterval(() => {
       const now = Date.now()
       const dt = now - last
       last = now
+      const clock = clockRef.current
       if (pausedRef.current) {
         lastDropRef.current = now
+        clock.wall = now
         return
       }
       if (freezeRef.current > 0) {
         freezeRef.current -= dt
         lastDropRef.current += dt
+        clock.wall = now
         return
       }
+      clock.t += Math.min(Math.max(now - clock.wall, 0), MAX_STEP_MS) // a long stall (background tab) is not play time
+      clock.wall = now
+      const t = clock.t
       if (summonRef.current > 0) summonRef.current -= dt
       if (feverRef.current > 0) {
         feverRef.current -= dt
@@ -188,6 +212,10 @@ export function useGameState(difficulty: R.Difficulty, options: UseGameStateOpti
       }
       const s = stateRef.current
       if (s.gameOver) return
+      if (R.needsSettle(s, t)) {
+        update((st) => R.settle(st, t, depsRef.current))
+        return
+      }
       let scale = 1
       if (summonRef.current > 0) scale *= 0.5
       if (s.fever) scale *= FEVER_TIME_SCALE
@@ -199,12 +227,7 @@ export function useGameState(difficulty: R.Difficulty, options: UseGameStateOpti
         update((st) => R.spawn(st, depsRef.current))
         return
       }
-      update((st) => {
-        const p = st.currentPiece
-        if (!p || st.gameOver) return st
-        if (R.fits(p, p.row + 1, p.col, st.board)) return { ...st, currentPiece: { ...p, row: p.row + 1 } }
-        return R.lockPiece(st, depsRef.current)
-      })
+      update((st) => R.fall(st, t))
     }, 50)
     return () => clearInterval(id)
   }, [update])
@@ -233,7 +256,7 @@ export function useGameState(difficulty: R.Difficulty, options: UseGameStateOpti
         const board = R.emptyBoard()
         for (const [r, text] of Object.entries(rows)) text.split("").forEach((ch, c) => ch !== "." && (board[+r][c] = { letter: ch, color: "bg-sky-500" }))
         const c = col ?? Math.max(0, board[19].findIndex((x) => x === null))
-        return { ...s, board, currentPiece: { row: 0, col: c, color: "bg-amber-400", size: 1, blocks: [{ row: 0, col: 0, letter }] } }
+        return { ...s, board, lock: R.freshLock(), currentPiece: { row: 0, col: c, color: "bg-amber-400", size: 1, blocks: [{ row: 0, col: 0, letter }] } }
       })
     return () => void delete w.__engtBoard
   }, [update])
@@ -243,6 +266,7 @@ export function useGameState(difficulty: R.Difficulty, options: UseGameStateOpti
     actions: {
       movePiece,
       rotatePiece,
+      holdPiece,
       dropPiece,
       hardDrop,
       resetGame,

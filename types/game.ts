@@ -131,10 +131,26 @@ export interface BossState {
   floor: number
 }
 
+/**
+ * Lock delay for the falling piece (lib/engine/rules.ts). `since`: engine time (ms of unpaused play) when it last
+ * touched down or a move restarted the timer; null while it can still fall. `resets`: moves that restarted it at
+ * this depth. `lowest`: the lowest row its blocks have reached (a new low gives the resets back).
+ */
+export interface LockState {
+  since: number | null
+  resets: number
+  lowest: number
+}
+
 export interface GameState {
   board: (BoardCell | null)[][]
   currentPiece: Piece | null
   nextPiece: Piece | null
+  /** The piece put aside with Hold (Shift / the Hold button), kept with its letters; null when empty. */
+  holdPiece: Piece | null
+  /** Hold was used for the current piece (once per piece; cleared when the next piece enters). */
+  holdUsed: boolean
+  lock: LockState
   score: number
   level: number
   lines: number

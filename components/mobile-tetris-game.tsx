@@ -181,6 +181,9 @@ export function MobileTetrisGame({ difficulty, onBackToMenu, learner }: MobileTe
           onRotate={controls.rotate}
           onSoft={controls.soft}
           onHard={controls.hard}
+          onHold={controls.hold}
+          holdPiece={gameState.holdPiece}
+          holdUsed={gameState.holdUsed}
           onMicStart={g.talkStart}
           onMicStop={g.talkStop}
           micLive={g.speech.status === "listening"}

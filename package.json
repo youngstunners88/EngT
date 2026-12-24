@@ -5,11 +5,11 @@
   "scripts": {
     "build": "next build",
     "dev": "next dev",
-    "lint": "eslint .",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "voice": "node scripts/render-voice.mjs",
     "test": "vitest run",
+    "check": "tsc --noEmit && vitest run",
     "voice:bonus": "node scripts/render-bonus-voice.mjs",
     "voice:el": "node scripts/render-voice-el.mjs",
     "sim": "vitest run --config vitest.sim.config.ts",
