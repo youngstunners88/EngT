@@ -272,6 +272,7 @@ export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn
     left: useCallback(() => { actions.movePiece("left"); sfx(audio.playPieceMove) }, [actions, sfx, audio]),
     right: useCallback(() => { actions.movePiece("right"); sfx(audio.playPieceMove) }, [actions, sfx, audio]),
     rotate: useCallback(() => { actions.rotatePiece(); sfx(audio.playPieceRotate) }, [actions, sfx, audio]),
+    hold: useCallback(() => { actions.holdPiece(); sfx(audio.playHold) }, [actions, sfx, audio]),
     soft: useCallback(() => { actions.dropPiece(); sfx(audio.playPieceDrop) }, [actions, sfx, audio]),
     hard: useCallback(() => actions.hardDrop(), [actions]),
     pause: useCallback(() => setIsPaused((p) => !p), []),

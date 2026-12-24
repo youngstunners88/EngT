@@ -71,12 +71,16 @@ export function WordPanel({
   )
 }
 
-export function NextPiece({ piece, size = 22 }: { piece: Piece | null; size?: number }) {
+/** A small preview of a piece (Next, Hold). `dim`: shown greyed out, e.g. Hold already used for this piece. */
+export function NextPiece({ piece, size = 22, dim = false }: { piece: Piece | null; size?: number; dim?: boolean }) {
   if (!piece) return null
   const rows = Math.max(...piece.blocks.map((b) => b.row)) + 1
   const cols = Math.max(...piece.blocks.map((b) => b.col)) + 1
   return (
-    <div className="grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${cols}, ${size}px)`, gridTemplateRows: `repeat(${rows}, ${size}px)` }}>
+    <div
+      className={`grid gap-[3px] transition-opacity${dim ? " opacity-35 grayscale" : ""}`}
+      style={{ gridTemplateColumns: `repeat(${cols}, ${size}px)`, gridTemplateRows: `repeat(${rows}, ${size}px)` }}
+    >
       {Array.from({ length: rows * cols }, (_, i) => {
         const b = piece.blocks.find((x) => x.row === Math.floor(i / cols) && x.col === i % cols)
         return (

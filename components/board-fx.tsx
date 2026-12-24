@@ -56,8 +56,9 @@ export function BoardFxOverlay({ fx }: { fx?: FxState }) {
   if (!fx) return null
   return (
     <div className="absolute inset-0 pointer-events-none overflow-hidden rounded-[4cqw]">
-      {fx.flash && <div key={fx.flash.key} className={`absolute inset-0 fx-flash fx-flash-${fx.flash.tone}`} />}
-      {fx.beamKey !== null && <div key={fx.beamKey} className="fx-beam" />}
+      {/* Flash and beam can come from the same event id: prefix the keys so siblings never collide. */}
+      {fx.flash && <div key={`flash-${fx.flash.key}`} className={`absolute inset-0 fx-flash fx-flash-${fx.flash.tone}`} />}
+      {fx.beamKey !== null && <div key={`beam-${fx.beamKey}`} className="fx-beam" />}
       {fx.callout && <CalloutCard callout={fx.callout} />}
     </div>
   )

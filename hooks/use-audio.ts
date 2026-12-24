@@ -11,6 +11,8 @@ export interface AudioFunctions {
   playPieceDrop: () => void
   playPieceRotate: () => void
   playPieceMove: () => void
+  /** Hold: a soft two-note swap. */
+  playHold: () => void
   playBackgroundMusic: () => void
   stopBackgroundMusic: () => void
   playAmbientTones: () => void
@@ -274,6 +276,11 @@ export function useAudio(): AudioFunctions {
 
       playPieceMove: () => {
         playTone(300, 0.03, "square", 0.05)
+      },
+
+      playHold: () => {
+        playTone(520, 0.06, "triangle", 0.1)
+        playTone(390, 0.08, "triangle", 0.1, 60)
       },
 
       // ── Living-board SFX (see hooks/use-game-fx.ts) ────────────────────

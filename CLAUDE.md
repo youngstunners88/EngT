@@ -13,8 +13,9 @@ Folder structure is the architecture: every folder below has a `CONTEXT.md` that
 ```bash
 npm install          # React 18 is pinned on purpose: Next 14 requires it
 npm run dev          # http://localhost:3000  (Claude Browser preview: "engt-dev" on :3123)
-npm run typecheck    # must be 0 errors — next.config ignores type errors at build, so this is the real gate
+npm run typecheck    # must be 0 errors (the build also fails on a type error)
 npm run build
+npm run check        # typecheck + tests in one go
 npm test             # Vitest: engine rules, speech matching, profile migration, Layer 3 model / director / phonetics
 npm run sim          # simulated learners on the real engine: proof the game adapts (writes reports/sim/latest.md)
 npm run learning-run # outer loop over .telemetry/ → data/tuning.proposed.json + charted report; `-- --approve` ships it
@@ -52,8 +53,8 @@ Assets made with creative-hub tools enter **only** through `public/` (see §4).
 
 | If the task is about… | Read first | Touch | Use | Done when |
 |---|---|---|---|---|
-| Falling, rotation, clears, scoring, speed, pause | `hooks/CONTEXT.md`, `claude-pack/gameplay/core-loop.md` | `hooks/use-game-state.ts` | skill `claude-pack/skills/game-designer-skill.md` | Feel unchanged unless intended; tested desktop **and** mobile |
-| Keyboard / touch / typing input | `components/CONTEXT.md`, `claude-pack/gameplay/controls-and-accessibility.md` | the two shells, `mobile-controls.tsx`, `hooks/use-touch-controls.ts` | — | Letters still type; Esc pauses; phone keyboard opens on tap |
+| Falling, rotation, clears, scoring, speed, pause, hold, lock delay | `hooks/CONTEXT.md`, `claude-pack/gameplay/core-loop.md` | `lib/engine/rules.ts` (moves, `settle`, `hold`; tests `hold-lock.test.ts`), `hooks/use-game-state.ts` | skill `claude-pack/skills/game-designer-skill.md` | Feel unchanged unless intended; tested desktop **and** mobile |
+| Keyboard / touch / typing input | `components/CONTEXT.md`, `claude-pack/gameplay/controls-and-accessibility.md` | the two shells, `touch-pad.tsx`, `hooks/use-touch-controls.ts` | — | Letters still type; Esc pauses; phone keyboard opens on tap |
 | Which word appears next, review timing, mastery | `lib/CONTEXT.md`, `claude-pack/curriculum/` | `lib/mastery.ts` | skill `claude-pack/skills/adaptive-learning-skill.md` | Existing localStorage profiles still load |
 | What gets recorded, events, telemetry | `hooks/CONTEXT.md`, `claude-pack/ai-learning-engine/telemetry.md` | `hooks/use-learning-session.ts`, `types/learner.ts` | skill `claude-pack/skills/telemetry-architect-skill.md` | Each word is counted once (no StrictMode doubles) |
 | Coach briefing text / AI | `app/api/CONTEXT.md`, `claude-pack/planning/security-and-api-policy.md` | `app/api/coach/briefing/route.ts`, `components/learner-briefing.tsx` | `claude-api` skill for model/SDK questions | Works with **no** key (fallback) and with a key |
@@ -87,8 +88,11 @@ Which tool serves which game need, and the rules, are in **`claude-pack/creative
 
 ## 5. Rules that are easy to break
 
-- **Never leave a game running.** Close every browser tab you opened before ending a turn, and **always give the owner the
-  playtest link**: keep exactly one dev server (`engt-dev`, :3123) up for it and say so; stop any others (skill `engt-playtest` §4). A hidden tab pauses itself and goes silent (`use-game-session.ts`); keep it that way.
+- **Never leave a game running.** Before ending a turn, close every browser tab you opened and **stop every dev / preview
+  server you started**. Don't keep a server up for a playtest link: in a cloud session it can't be reached from the
+  owner's computer. Instead give the owner the commands to play the branch locally
+  (`git fetch origin <branch> && git checkout <branch> && npm install && npm run dev`) (skill `engt-playtest` §4).
+  A hidden tab pauses itself and goes silent (`use-game-session.ts`); keep it that way.
 
 - **Letters are reserved for typing.** Never bind a letter key as a hotkey while a game is running (pause = Esc).
 - **Play never waits on the network.** AI and TTS are optional; every call has a fallback.

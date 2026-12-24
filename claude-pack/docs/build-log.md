@@ -399,3 +399,48 @@ run-summary,tetris-game,mobile-tetris-game}.tsx`, `components/cast/cast-stage.ts
 **Layer:** feedback / screens only. **Files:** `components/{board-motion,game-board,fx-canvas,board-fx,run-summary}.tsx`,
 `components/cast/*`, `hooks/{use-game-fx,use-announcer}.ts`, `lib/bonus-voice.ts`, `scripts/render-bonus-voice.mjs`,
 `public/audio/bonus-words.{bin,json}`, `app/globals.css`.
+
+
+## 2026-12-24 — Hold, lock delay, a safer voice route, type errors fail the build
+
+**Why:** the owner kept this stack as the main line and asked for the parts of PR #6 (built on `main`, not on this stack)
+that it lacked. The next piece was already shown in both shells, so nothing was added there.
+
+**Change**
+- **Hold** (tap Shift; the Hold box on desktop is also a button; a Hold button on the phone pad, showing the held piece):
+  once per piece. The held piece keeps its letters, gems and snares and comes back at the top in its spawn orientation.
+  Refused (nothing changes) if the piece coming in has no room. Burns no fuse. Shift counts only when released on its own,
+  so typing a capital letter never holds.
+- **Lock delay:** a piece that can't fall locks 500 ms of play after it touched down or after a move on the ground
+  (≤ 15 restarts per depth; reaching a lower row gives them back). Space still locks at once; ↓ no longer locks a resting
+  piece. The delay runs on an engine clock in `use-game-state.ts` that stops while paused or in hit-stop, and each move is
+  stamped with the exact time: stamping with the last 50 ms tick let pieces lock ~150 ms early when the page was busy.
+- **Voice route** (`/api/elevenlabs/speak`): the voice id was pasted into the ElevenLabs URL path, so a request could reach
+  other ElevenLabs endpoints with the owner's key, and any length of text could spend paid characters. Now: zod
+  validation, text 1–200 characters, body ≤ 2 KB, voice ids allowlisted (the game's voice + `ELEVENLABS_VOICE_IDS`),
+  10 s timeout, upstream error bodies never echoed.
+- **Build:** `typescript.ignoreBuildErrors` removed, so a type error fails `next build` (the itch build too). `npm run lint`
+  (ESLint isn't installed) replaced by `npm run check` (typecheck + tests).
+- **Fix:** duplicate React keys in the board fx overlay (a flash and a beam from the same event).
+
+**Layer:** engine (rules, timers), screens (both shells, touch pad), feedback (hold sound), server boundary (TTS route).
+
+**Files:** `lib/engine/rules.ts` (+ `hold-lock.test.ts`), `types/game.ts`, `hooks/{use-game-state,use-game-session,use-audio}.ts`,
+`components/{tetris-game,mobile-tetris-game,touch-pad,arena-hud,board-fx}.tsx`, `app/api/elevenlabs/speak/route.ts`
+(+ `route.test.ts`), `vitest.config.ts`, `next.config.mjs`, `package.json`, `.env.example`, `CLAUDE.md`, CONTEXT files,
+skill `engt-game-feel`.
+
+**Verified:** `npm run typecheck` 0 errors; `npm test` 139/139 (19 new); `npm run sim` 7/7 with the same numbers as
+before (it drives `rules.ts` directly; only the report's date changed, not committed); `npm run build` passes with type
+checking. The itch build's `next build` step (ITCH=1 on a copy without `app/api`, tests and `lib/sim`) also passes with
+type checking; that copy was made with tar because `rsync` isn't installed here, so `npm run build:itch` itself wasn't
+run. Scripted Playwright on the production build, repeated at 1280×800, 1024×768 and 375×667 (phone): hold puts the
+piece aside, works once per piece, is available again for the next one; Shift + a letter doesn't hold; clicking Hold then
+pressing Space doesn't hold again; a soft drop onto the stack locks 509–632 ms after the landing press (timed in the
+page); sliding on the ground for ~1.8 s keeps the piece in play and it locks 497–550 ms after the last move; the game
+screens don't scroll; buried → Play again starts with an empty hold. The only console error is the Vercel Analytics 404
+outside Vercel.
+
+**Not verified:** real phones and a real keyboard; how the hold sound sounds.
+
+**Seen, not changed:** the menu is taller than the window at 1280×800 (914 px) and 375×667 (1,106 px).

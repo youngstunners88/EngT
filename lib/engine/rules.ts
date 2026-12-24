@@ -1,10 +1,11 @@
 /**
  * The game's state transitions as pure functions: lock a piece, resolve a word (spoken / spelled / typed /
- * burst), the fuse and Gloom Surge, Courage, Hype → Fever, boss floors, rotation with wall kicks, the 7-bag.
+ * burst), the fuse and Gloom Surge, Courage, Hype → Fever, boss floors, rotation with wall kicks, the 7-bag, Hold and
+ * the lock delay (moves take an engine time `t`; the hook owns the clock).
  * Layer 2 (engine). Randomness and word choice are injected (`Deps`) so tests can drive every branch.
  * `hooks/use-game-state.ts` owns only the timers and React state around these.
  */
-import type { BoardCell, GameEvent, GameState, Piece, WordData, WordDirection, WordHow } from "@/types/game"
+import type { BoardCell, GameEvent, GameState, LockState, Piece, WordData, WordDirection, WordHow } from "@/types/game"
 import { TETRIS_PIECES } from "@/data/pieces"
 import { WORD_LISTS } from "@/data/words"
 import {
@@ -147,6 +148,105 @@ export function rotate(piece: Piece, board: Board): Piece | null {
   return null
 }
 
+// ── Moves, lock delay, Hold ──────────────────────────────────────────────
+
+/** A grounded piece locks this long after it touched down or after the last move that restarted the timer (ms of play). */
+export const LOCK_DELAY_MS = 500
+/** Moves that may restart the lock timer at one depth. Reaching a lower row gives them back. */
+export const LOCK_RESETS = 15
+
+export const freshLock = (): LockState => ({ since: null, resets: 0, lowest: -1 })
+
+const bottomOf = (p: Piece) => p.row + Math.max(...p.blocks.map((b) => b.row))
+
+/** The falling piece rests on the stack or the floor. */
+export function isGrounded(s: Pick<GameState, "currentPiece" | "board">): boolean {
+  const p = s.currentPiece
+  return !!p && !fits(p, p.row + 1, p.col, s.board)
+}
+
+/** The piece took a step (shift, turn, fall) at engine time `t`: keep the lock clock in step. */
+function stepTo(s: GameState, piece: Piece, t: number): GameState {
+  let { since, resets, lowest } = s.lock
+  const bottom = bottomOf(piece)
+  if (bottom > lowest) {
+    lowest = bottom
+    resets = 0
+  }
+  if (fits(piece, piece.row + 1, piece.col, s.board)) since = null // in the air again
+  else if (since === null) since = t // just touched down
+  else if (resets < LOCK_RESETS) {
+    since = t // a move on the ground buys another full delay
+    resets += 1
+  }
+  return { ...s, currentPiece: piece, lock: { since, resets, lowest } }
+}
+
+/** Move the falling piece one column (-1 left, +1 right). */
+export function shift(s: GameState, dc: -1 | 1, t: number): GameState {
+  const p = s.currentPiece
+  if (!p || s.gameOver || !fits(p, p.row, p.col + dc, s.board)) return s
+  return stepTo(s, { ...p, col: p.col + dc }, t)
+}
+
+/** Rotate the falling piece clockwise (with wall kicks). */
+export function turn(s: GameState, t: number): GameState {
+  const p = s.currentPiece
+  if (!p || s.gameOver) return s
+  const r = rotate(p, s.board)
+  return r ? stepTo(s, r, t) : s
+}
+
+/** Gravity or a soft drop: one row down. A piece that can't fall waits out its lock delay instead of locking. */
+export function fall(s: GameState, t: number): GameState {
+  const p = s.currentPiece
+  if (!p || s.gameOver) return s
+  if (fits(p, p.row + 1, p.col, s.board)) return stepTo(s, { ...p, row: p.row + 1 }, t)
+  return s.lock.since === null ? { ...s, lock: { ...s.lock, since: t } } : s
+}
+
+/** Does the lock clock need attention at time `t`? (Cheap check, so the timer loop only updates state when it does.) */
+export function needsSettle(s: GameState, t: number): boolean {
+  if (!s.currentPiece || s.gameOver) return false
+  const grounded = isGrounded(s)
+  if (s.lock.since === null) return grounded
+  return !grounded || t - s.lock.since >= LOCK_DELAY_MS
+}
+
+/** Run the lock clock: start it on touch-down, stop it if the ground went away (a strike), lock when it runs out. */
+export function settle(s: GameState, t: number, deps: Deps): GameState {
+  if (!needsSettle(s, t)) return s
+  if (!isGrounded(s)) return { ...s, lock: { ...s.lock, since: null } }
+  if (s.lock.since === null) return { ...s, lock: { ...s.lock, since: t } }
+  return lockPiece(s, deps)
+}
+
+/** The piece back in its spawn orientation and position, keeping its letters, gems and snares (for Hold). */
+export function spawnForm(piece: Piece): Piece {
+  const t = TETRIS_PIECES.find((x) => x.shape === piece.shape)
+  if (!t || t.blocks.length !== piece.blocks.length) return { ...piece, row: 0 }
+  // rotate() keeps block order, so block i of the piece is block i of its template.
+  return { ...piece, row: t.row, col: t.col, blocks: t.blocks.map((b, i) => ({ ...piece.blocks[i], row: b.row, col: b.col })) }
+}
+
+/**
+ * Hold: put the falling piece aside, once per piece. An empty hold lets the next piece in now; otherwise the held
+ * piece swaps back in at the top. Refused (no change) if the piece coming in has no room. Burns no fuse.
+ */
+export function hold(s: GameState, deps: Deps): GameState {
+  const p = s.currentPiece
+  if (!p || s.gameOver || s.holdUsed) return s
+  const stored = spawnForm(p)
+  if (!s.holdPiece) {
+    const next = s.nextPiece
+    if (!next || !fits(next, next.row, next.col, s.board)) return s
+    return { ...spawn({ ...s, currentPiece: null }, deps), holdPiece: stored, holdUsed: true }
+  }
+  const back = spawnForm(s.holdPiece)
+  if (!fits(back, back.row, back.col, s.board)) return s
+  return { ...s, currentPiece: back, holdPiece: stored, holdUsed: true, lock: freshLock() }
+}
+
 // ── Words ───────────────────────────────────────────────────────────────
 
 const NEXT_TIER: Record<Difficulty, Difficulty> = { easy: "medium", medium: "hard", hard: "hard" }
@@ -167,6 +267,9 @@ export function initialState(deps: Deps): GameState {
     board: emptyBoard(),
     currentPiece: null,
     nextPiece: createPiece(dealt.index, target.word, 1, false, rand),
+    holdPiece: null,
+    holdUsed: false,
+    lock: freshLock(),
     bag: dealt.bag,
     score: 0,
     level: 1,
@@ -210,7 +313,16 @@ export function spawn(s: GameState, deps: Deps): GameState {
   const dealt = dealFromBag(s.bag, rand)
   const next = createPiece(dealt.index, s.targetWord.word, s.level, s.boss !== null, rand, snareMultOf(deps))
   const blocked = !fits(piece, piece.row, piece.col, s.board)
-  return { ...s, currentPiece: blocked ? null : piece, nextPiece: next, bag: dealt.bag, gameOver: blocked, endReason: blocked ? "buried" : s.endReason }
+  return {
+    ...s,
+    currentPiece: blocked ? null : piece,
+    nextPiece: next,
+    bag: dealt.bag,
+    holdUsed: false,
+    lock: freshLock(),
+    gameOver: blocked,
+    endReason: blocked ? "buried" : s.endReason,
+  }
 }
 
 /**
