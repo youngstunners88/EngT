@@ -88,8 +88,11 @@ Which tool serves which game need, and the rules, are in **`claude-pack/creative
 
 ## 5. Rules that are easy to break
 
-- **Never leave a game running.** Close every browser tab you opened before ending a turn, and **always give the owner the
-  playtest link**: keep exactly one dev server (`engt-dev`, :3123) up for it and say so; stop any others (skill `engt-playtest` §4). A hidden tab pauses itself and goes silent (`use-game-session.ts`); keep it that way.
+- **Never leave a game running.** Before ending a turn, close every browser tab you opened and **stop every dev / preview
+  server you started**. Don't keep a server up for a playtest link: in a cloud session it can't be reached from the
+  owner's computer. Instead give the owner the commands to play the branch locally
+  (`git fetch origin <branch> && git checkout <branch> && npm install && npm run dev`) (skill `engt-playtest` §4).
+  A hidden tab pauses itself and goes silent (`use-game-session.ts`); keep it that way.
 
 - **Letters are reserved for typing.** Never bind a letter key as a hotkey while a game is running (pause = Esc).
 - **Play never waits on the network.** AI and TTS are optional; every call has a fallback.
