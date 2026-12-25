@@ -3,16 +3,23 @@
 /**
  * Desktop shell: layout + keyboard only. Everything else lives in hooks/use-game-session.ts.
  * The whole arena fits the window (h-dvh, no page scroll); the board sizes itself to the middle column.
+ * Keys: ← → move · ↑ rotate · ↓ soft · Space slam · Esc pause · A–Z type · hold Enter = Say it!
  */
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 import { GameBoard } from "./game-board"
-import { ParticleEffects } from "./particle-effects"
 import { EvolvingBackground } from "./evolving-background"
 import { CoachInsight } from "./coach-insight"
-import { HeatMeter, Legend, NextPiece, Stat, WordPanel } from "./arena-hud"
+import { NextPiece, Stat } from "./arena-hud"
+import { EncounterBanner } from "./encounter-banner"
+import { BossBar, CourageHearts, Heat, HypeMeter, WordBook } from "./stakes-hud"
+import { BoardCast, LumenPanel } from "./cast/cast-stage"
+import { FxCanvas } from "./fx-canvas"
+import { Tutorial } from "./tutorial"
+import { RunSummary } from "./run-summary"
+import { usePunch } from "./board-fx"
 import { useGameSession } from "@/hooks/use-game-session"
 import type { UseLearnerReturn } from "@/hooks/use-learner"
-import { Volume2, VolumeX, Music, Music2, Mic, MicOff, Pause, Play, RotateCcw, Home, SkipForward } from "lucide-react"
+import { Volume2, VolumeX, Music, Music2, Mic, MicOff, Pause, Play, RotateCcw, Home, SkipForward, HelpCircle } from "lucide-react"
 
 interface TetrisGameProps {
   difficulty: "easy" | "medium" | "hard"
@@ -25,11 +32,14 @@ const LABEL = { easy: "Beginner", medium: "Intermediate", hard: "Advanced" } as 
 export function TetrisGame({ difficulty, onBackToMenu, learner }: TetrisGameProps) {
   const g = useGameSession(difficulty, learner, onBackToMenu)
   const { gameState, controls } = g
+  const arenaRef = useRef<HTMLElement>(null)
+  usePunch(arenaRef, g.fx.punch)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (g.tutorial) return
       if (gameState.gameOver) {
-        if (e.key === "Enter") g.restart()
+        if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) g.restart()
         return
       }
       if (e.key === "Escape") {
@@ -38,6 +48,11 @@ export function TetrisGame({ difficulty, onBackToMenu, learner }: TetrisGameProp
         return
       }
       if (g.isPaused) return
+      if (e.key === "Enter") {
+        e.preventDefault()
+        if (!e.repeat) g.talkStart()
+        return
+      }
       if (e.key.length === 1 && /[a-zA-Z]/.test(e.key)) {
         e.preventDefault()
         g.typeLetter(e.key)
@@ -57,26 +72,32 @@ export function TetrisGame({ difficulty, onBackToMenu, learner }: TetrisGameProp
         fn()
       }
     }
+    const onUp = (e: KeyboardEvent) => {
+      if (e.key === "Enter") g.talkStop()
+    }
     window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
+    window.addEventListener("keyup", onUp)
+    return () => {
+      window.removeEventListener("keydown", onKey)
+      window.removeEventListener("keyup", onUp)
+    }
   }, [gameState.gameOver, g, controls])
 
   const iconBtn = "h-9 w-9 inline-flex items-center justify-center rounded-lg border transition active:scale-95"
   const on = "bg-white/10 border-white/20 text-white hover:bg-white/20"
   const off = "bg-black/30 border-white/10 text-white/40 hover:text-white/70"
+  const listening = g.speech.status === "listening"
 
   return (
-    <div className="h-dvh w-full overflow-hidden relative flex flex-col p-3 xl:p-4 gap-3">
+    <div className={`h-dvh w-full overflow-hidden relative flex flex-col p-3 xl:p-4 gap-3 realm-bg-${gameState.realm % 4}${gameState.fever ? " arena-fever" : ""}${gameState.boss ? " arena-boss" : ""}`}>
       <EvolvingBackground />
-      <ParticleEffects trigger={g.particleTrigger} onComplete={g.clearParticles} />
+      <FxCanvas fx={g.fx} paused={g.isPaused} fever={gameState.fever} />
 
       {/* Header */}
       <header className="relative z-10 h-10 shrink-0 flex items-center justify-between">
         <div className="flex items-baseline gap-3">
-          <h1 className="text-2xl font-black tracking-tight bg-gradient-to-r from-amber-200 via-yellow-300 to-orange-300 bg-clip-text text-transparent">
-            Letter Tetris
-          </h1>
-          <span className="text-xs uppercase tracking-widest text-white/50">{LABEL[difficulty]}</span>
+          <h1 className="text-2xl font-black tracking-tight bg-gradient-to-r from-amber-200 via-yellow-300 to-orange-300 bg-clip-text text-transparent">Word Tower</h1>
+          <span className="text-xs uppercase tracking-widest text-white/50">Speak to survive · {LABEL[difficulty]} · Floor {gameState.level}</span>
         </div>
         <div className="flex items-center gap-1.5">
           <button className={`${iconBtn} ${g.audioEnabled ? on : off}`} onClick={g.toggleAudio} title="Sound effects" aria-label="Toggle sound effects">
@@ -90,8 +111,11 @@ export function TetrisGame({ difficulty, onBackToMenu, learner }: TetrisGameProp
               <SkipForward className="w-4 h-4" />
             </button>
           )}
-          <button className={`${iconBtn} ${g.announcer.enabled ? on : off}`} onClick={g.announcer.toggle} title="Announcer voice" aria-label="Toggle announcer voice">
+          <button className={`${iconBtn} ${g.announcer.enabled ? on : off}`} onClick={g.announcer.toggle} title="Cast voices" aria-label="Toggle cast voices">
             {g.announcer.enabled ? <Mic className="w-4 h-4" /> : <MicOff className="w-4 h-4" />}
+          </button>
+          <button className={`${iconBtn} ${on}`} onClick={g.replayTutorial} title="How to play" aria-label="How to play">
+            <HelpCircle className="w-4 h-4" />
           </button>
           <div className="w-px h-6 bg-white/15 mx-1" />
           <button className={`${iconBtn} ${on}`} onClick={controls.pause} title="Pause (Esc)" aria-label="Pause">
@@ -107,40 +131,67 @@ export function TetrisGame({ difficulty, onBackToMenu, learner }: TetrisGameProp
       </header>
 
       {/* Arena */}
-      <main className="relative z-10 flex-1 min-h-0 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-4 xl:gap-8">
-        <aside className="min-h-0 flex flex-col justify-center gap-4 items-stretch max-w-sm w-full justify-self-end">
-          <WordPanel gameState={gameState} typedWord={g.typedWord} onListen={g.sayTargetWord} />
+      <main ref={arenaRef} className="relative z-10 flex-1 min-h-0 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-4 xl:gap-8 origin-center">
+        <aside className="min-h-0 flex flex-col justify-center gap-3 items-stretch max-w-sm w-full justify-self-end">
+          <LumenPanel gameState={gameState} announcer={g.announcer} fx={g.fx} listening={listening} />
+          <div data-banner>
+            <EncounterBanner
+              gameState={gameState}
+              encounter={g.encounter}
+              typedWord={g.typedWord}
+              speech={g.speech}
+              canSpeak={g.canSpeak}
+              onListen={g.sayTargetWord}
+              onTalkStart={g.talkStart}
+              onTalkStop={g.talkStop}
+            />
+          </div>
           {learner.summary && (
-            <div className="hidden xl:block">
+            <div className="hidden 2xl:block">
               <CoachInsight summary={learner.summary} briefing={learner.profile?.lastBriefing ?? null} currentTargetWord={gameState.targetWord.word} />
             </div>
           )}
         </aside>
 
-        <section className="min-h-0 h-full aspect-[1/2] max-w-[46vw]">
-          <GameBoard gameState={gameState} isPaused={g.isPaused} fx={g.fx} countdown={g.countdown.count} onRestart={g.restart} />
+        <section className="min-h-0 h-full aspect-[1/2] max-w-[46vw] pt-4">
+          <GameBoard
+            gameState={gameState}
+            isPaused={g.isPaused}
+            fx={g.fx}
+            countdown={g.tutorial ? null : g.countdown.count}
+            onRestart={g.restart}
+            overlay={<BoardCast gameState={gameState} announcer={g.announcer} fx={g.fx} />}
+            endPanel={<RunSummary gameState={gameState} announcer={g.announcer} onRestart={g.restart} onReview={g.reviewSpoken} />}
+          />
         </section>
 
-        <aside className="min-h-0 flex flex-col justify-center gap-4 max-w-xs w-full">
+        <aside className="min-h-0 flex flex-col justify-center gap-3 max-w-xs w-full">
           <div className="rounded-2xl border border-white/10 bg-slate-950/60 backdrop-blur-md p-4">
             <Stat label="Score" value={gameState.score.toLocaleString()} tone="text-amber-300" big />
-            <div className="mt-4 grid grid-cols-3 gap-2">
-              <Stat label="Level" value={gameState.level} tone="text-sky-300" />
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              <Stat label="Floor" value={gameState.level} tone="text-sky-300" />
               <Stat label="Lines" value={gameState.lines} tone="text-emerald-300" />
               <Stat label="Words" value={gameState.wordsCompleted} tone="text-violet-300" />
             </div>
           </div>
-          <HeatMeter gameState={gameState} />
-          <div className="rounded-2xl border border-white/10 bg-slate-950/60 backdrop-blur-md p-4 flex items-center justify-between">
+          <div className="rounded-2xl border border-white/10 bg-slate-950/60 backdrop-blur-md p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] uppercase tracking-widest text-white/45">Courage</span>
+              <CourageHearts courage={gameState.courage} />
+            </div>
+            <HypeMeter hype={gameState.hype} fever={gameState.fever} />
+            <Heat gameState={gameState} />
+          </div>
+          <BossBar gameState={gameState} />
+          <div className="rounded-2xl border border-white/10 bg-slate-950/60 backdrop-blur-md px-4 py-3 flex items-center justify-between">
             <span className="text-[10px] uppercase tracking-widest text-white/45">Next</span>
-            <NextPiece piece={gameState.nextPiece} />
+            <NextPiece piece={gameState.nextPiece} size={18} />
           </div>
-          <div className="rounded-2xl border border-white/10 bg-slate-950/60 backdrop-blur-md p-4">
-            <Legend />
-            <p className="mt-3 text-[11px] text-white/35">← → move · ↑ rotate · ↓ soft · Space slam · Esc pause · A–Z type</p>
-          </div>
+          <WordBook gameState={gameState} />
         </aside>
       </main>
+
+      {g.tutorial && <Tutorial announcer={g.announcer} audio={g.audio} onDone={g.finishTutorial} />}
     </div>
   )
 }

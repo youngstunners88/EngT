@@ -5,7 +5,7 @@
  * (170 ms delay, then every 50 ms) so steering feels like an action game, not a form.
  */
 import { useCallback, useEffect, useRef, type ReactNode } from "react"
-import { ArrowLeft, ArrowRight, ArrowDown, RotateCw, ChevronsDown, Pause, Play } from "lucide-react"
+import { ArrowLeft, ArrowRight, ArrowDown, RotateCw, ChevronsDown, Mic } from "lucide-react"
 
 function useHold(fn: () => void, repeat: boolean) {
   const t = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -42,22 +42,52 @@ function Pad({ label, onPress, repeat = false, className = "", children }: { lab
   )
 }
 
+/** Hold-to-talk: open the mic on press, check on release. */
+function MicPad({ onStart, onStop, live, calling, disabled }: { onStart: () => void; onStop: () => void; live: boolean; calling: boolean; disabled: boolean }) {
+  return (
+    <button
+      aria-label="Hold to say the word"
+      disabled={disabled}
+      onPointerDown={(e) => {
+        e.preventDefault()
+        onStart()
+      }}
+      onPointerUp={onStop}
+      onPointerLeave={onStop}
+      onPointerCancel={onStop}
+      onContextMenu={(e) => e.preventDefault()}
+      className={`touch-none select-none rounded-2xl border-2 flex flex-col items-center justify-center font-black text-[10px] uppercase tracking-wider active:scale-95 transition-transform disabled:opacity-40 ${
+        live ? "bg-rose-500 border-rose-200 text-white mic-live" : calling ? "bg-gradient-to-b from-amber-300 to-orange-500 border-amber-100 text-slate-950 mic-call" : "bg-amber-400/20 border-amber-300/50 text-amber-100"
+      }`}
+    >
+      <Mic className="w-6 h-6" />
+      {live ? "Listening" : "Say it"}
+    </button>
+  )
+}
+
 export function TouchPad({
   onLeft,
   onRight,
   onRotate,
   onSoft,
   onHard,
-  onPause,
-  isPaused,
+  onMicStart,
+  onMicStop,
+  micLive,
+  micCalling,
+  micDisabled,
 }: {
   onLeft: () => void
   onRight: () => void
   onRotate: () => void
   onSoft: () => void
   onHard: () => void
-  onPause: () => void
-  isPaused: boolean
+  onMicStart: () => void
+  onMicStop: () => void
+  micLive: boolean
+  micCalling: boolean
+  micDisabled: boolean
 }) {
   const base = "bg-slate-800/80 border-white/15 text-white"
   return (
@@ -68,9 +98,7 @@ export function TouchPad({
       <Pad label="Rotate piece" onPress={onRotate} className="bg-violet-600/80 border-violet-300/40 text-white">
         <RotateCw className="w-6 h-6" />
       </Pad>
-      <Pad label="Pause game" onPress={onPause} className={`${base} text-white/70`}>
-        {isPaused ? <Play className="w-5 h-5" /> : <Pause className="w-5 h-5" />}
-      </Pad>
+      <MicPad onStart={onMicStart} onStop={onMicStop} live={micLive} calling={micCalling} disabled={micDisabled} />
       <Pad label="Move right" onPress={onRight} repeat className={`${base} row-span-2`}>
         <ArrowRight className="w-7 h-7" />
       </Pad>

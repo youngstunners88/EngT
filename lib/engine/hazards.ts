@@ -143,8 +143,8 @@ export function riseJunkRow(board: Board, rand: () => number = Math.random): { b
  * Give a fresh piece a surprise: at most one block becomes a gem or a snare.
  * Snares get likelier as the level climbs; gems stay rare.
  */
-export function decoratePiece(piece: Piece, level: number, rand: () => number = Math.random): Piece {
-  const snareChance = Math.min(0.05 + (level - 1) * 0.012, 0.16)
+export function decoratePiece(piece: Piece, level: number, rand: () => number = Math.random, snareMult = 1): Piece {
+  const snareChance = Math.min(0.05 + (level - 1) * 0.012, 0.16) * snareMult
   const gemChance = 0.08
   const roll = rand()
   const kind = roll < snareChance ? "snare" : roll < snareChance + gemChance ? "gem" : undefined

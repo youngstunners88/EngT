@@ -7,6 +7,7 @@
  * score pop-ups, the countdown, pause and game-over overlays. No rules here.
  */
 import type React from "react"
+import type { ReactNode } from "react"
 import type { GameState } from "@/types/game"
 import type { FxState } from "@/hooks/use-game-fx"
 import { landingRow } from "@/lib/engine/hazards"
@@ -19,6 +20,10 @@ interface GameBoardProps {
   fx?: FxState
   countdown?: string | null
   onRestart?: () => void
+  /** Rendered over the board (the cast). */
+  overlay?: ReactNode
+  /** Replaces the default game-over panel (the Word Book summary). */
+  endPanel?: ReactNode
   /** Swipe / tap gestures (mobile). */
   touch?: {
     onTouchStart: (e: React.TouchEvent) => void
@@ -27,7 +32,7 @@ interface GameBoardProps {
   }
 }
 
-export function GameBoard({ gameState, isPaused, fx, countdown, onRestart, touch }: GameBoardProps) {
+export function GameBoard({ gameState, isPaused, fx, countdown, onRestart, overlay, endPanel, touch }: GameBoardProps) {
   const piece = gameState.currentPiece
   const pieceCells = new Map<string, { letter: string; kind?: string }>()
   const ghostCells = new Set<string>()
@@ -71,7 +76,7 @@ export function GameBoard({ gameState, isPaused, fx, countdown, onRestart, touch
   return (
     <div className="board-fit">
       <div className="board-shape relative">
-        <ShakeFrame fx={fx} danger={gameState.danger && !gameState.gameOver} className="board-frame">
+        <ShakeFrame fx={fx} danger={gameState.danger && !gameState.gameOver} className={`board-frame realm-${gameState.realm % 4}${gameState.fever ? " board-fever" : ""}${gameState.boss ? " board-boss" : ""}`}>
           <div className="board-grid touch-none select-none" {...touch}>
             {cells}
             {/* Hard-drop streaks */}
@@ -90,6 +95,7 @@ export function GameBoard({ gameState, isPaused, fx, countdown, onRestart, touch
           </div>
         </ShakeFrame>
 
+        {overlay}
         <BoardFxOverlay fx={fx} />
 
         {/* Score pop-ups */}
@@ -118,7 +124,8 @@ export function GameBoard({ gameState, isPaused, fx, countdown, onRestart, touch
           </div>
         )}
 
-        {gameState.gameOver && (
+        {gameState.gameOver && endPanel}
+        {gameState.gameOver && !endPanel && (
           <div className="absolute inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center rounded-2xl">
             <div className="text-center px-4 fx-gameover">
               <div className="text-rose-400 font-black tracking-widest text-[clamp(1.6rem,9cqw,3rem)] leading-none">BURIED</div>

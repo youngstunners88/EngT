@@ -61,3 +61,13 @@ On this key it returns `model_terms_required` until the org admin accepts the te
 `console.groq.com/playground?model=canopylabs%2Forpheus-v1-english`. Use it for the coach's spoken briefing through an
 `app/api/*` route with `GROQ_API_KEY`, falling back silently. ElevenLabs (`/api/elevenlabs/speak`) is the paid alternative.
 Never call either from client code with a key.
+
+## Adventure additions (2026-12-05)
+
+- Cast names: light = **Lumen**, snare = **Snag**, gem = **Glint**, quake = **Rumble**, stack = **The Gloom** (`characters.*.name`).
+- `letters` map in `data/announcer.json` → `public/audio/letters/<a-z>.mp3` (Lumen). Every word also gets `words/<id>-slow.mp3`
+  (`--length-scale 1.6`) for "close" attempts.
+- **Hero voices:** `npm run voice:el` (dry run: character count) → `-- --yes` renders missing clips to `public/audio/voice-el/`
+  with ElevenLabs premade voices (paid Starter key in `.env.local` only; ≤ 6,000 chars per cycle; never the free key in `~/.env`).
+  `use-announcer.ts` prefers a clip listed in `voice-el/manifest.json`, else Piper. Add a line → run both scripts.
+- Lip-flap reads the real clip amplitude, so keep clips trimmed (leading silence removed) or mouths open late.

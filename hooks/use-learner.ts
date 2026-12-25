@@ -73,11 +73,11 @@ export function useLearner() {
   )
 
   const recordWordCompleted = useCallback(
-    (word: WordData, difficulty: Difficulty, timeToCompleteMs: number) =>
+    (word: WordData, difficulty: Difficulty, timeToCompleteMs: number, quality: 4 | 5 = 4) =>
       enqueue(async (store) => {
         const now = Date.now()
         const stat = ensureWordStat(await store.load(), word, difficulty, now)
-        await store.upsertWordStat(applyCompletion(stat, timeToCompleteMs, now))
+        await store.upsertWordStat(applyCompletion(stat, timeToCompleteMs, now, quality))
         const final = await store.appendEvent({
           type: "word_completed",
           at: now,
@@ -100,6 +100,18 @@ export function useLearner() {
         await store.upsertWordStat(applyMiss(stat, now))
         return store.appendEvent({ type: "word_missed", at: now, wordId: word.id, word: word.word, reason })
       }),
+    [enqueue],
+  )
+
+  /** A "Say it!" attempt (any verdict). Mastery changes come from recordWordCompleted / Missed. */
+  const recordSpoken = useCallback(
+    (word: WordData, verdict: "correct" | "close" | "spelled" | "wrong", attempts: number, engine: string) =>
+      enqueue((store) => store.appendEvent({ type: "spoken", at: Date.now(), wordId: word.id, word: word.word, verdict, attempts, engine })),
+    [enqueue],
+  )
+
+  const setFlag = useCallback(
+    (flag: "tutorialDone" | "micExplained", value = true) => enqueue((store) => store.setFlag(flag, value)),
     [enqueue],
   )
 
@@ -147,6 +159,8 @@ export function useLearner() {
     recordWordShown,
     recordWordCompleted,
     recordWordMissed,
+    recordSpoken,
+    setFlag,
     recordSessionStarted,
     recordSessionEnded,
     setBriefing,

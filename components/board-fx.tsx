@@ -5,7 +5,9 @@
  * the shake wrapper, the flash / light-beam overlay, the character callouts, and special-cell styling.
  * Driven entirely by hooks/use-game-fx.ts; no game rules here.
  */
-import { useEffect, useRef, type ReactNode } from "react"
+import { useEffect, useRef, type ReactNode, type RefObject } from "react"
+import gsap from "gsap"
+import { prefersReducedMotion } from "@/hooks/use-reduced-motion"
 import type { CellKind } from "@/types/game"
 import type { Callout, FxState, FxTone } from "@/hooks/use-game-fx"
 
@@ -78,4 +80,17 @@ function CalloutCard({ callout }: { callout: Callout }) {
       </div>
     </div>
   )
+}
+
+/** Camera punch: the arena wrapper kicks toward the viewer and settles (GSAP). Skipped for reduced motion. */
+export function usePunch(ref: RefObject<HTMLElement | null>, punch: FxState["punch"] | undefined) {
+  useEffect(() => {
+    const el = ref.current
+    if (!el || !punch || prefersReducedMotion()) return
+    const p = punch.power
+    gsap.timeline()
+      .to(el, { scale: 1 - 0.015 * p, duration: 0.06, ease: "power1.in" })
+      .to(el, { scale: 1 + 0.035 * p, rotate: (Math.random() - 0.5) * 1.6 * p, duration: 0.09, ease: "power3.out" })
+      .to(el, { scale: 1, rotate: 0, duration: 0.45, ease: "elastic.out(1, 0.5)" })
+  }, [ref, punch])
 }
