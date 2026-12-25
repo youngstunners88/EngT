@@ -13,7 +13,7 @@ import { NextPiece } from "./arena-hud"
 import { EncounterBanner } from "./encounter-banner"
 import { DirectorOverlay } from "./director-overlay"
 import { MicDiagnostics } from "./mic-diagnostics"
-import { BossBar, CourageHearts, HypeMeter, WordBook } from "./stakes-hud"
+import { BossBar, HypeMeter, SpeakBank, WordBook } from "./stakes-hud"
 import { BoardCast } from "./cast/cast-stage"
 import { FxCanvas } from "./fx-canvas"
 import { Tutorial } from "./tutorial"
@@ -146,7 +146,7 @@ export function MobileTetrisGame({ difficulty, onBackToMenu, learner }: MobileTe
           <div className="font-black tabular-nums text-amber-300 text-base leading-none">{gameState.score.toLocaleString()}</div>
           <div className="text-[8px] uppercase tracking-widest text-white/45">×{gameState.combo} · 🔥{gameState.streak}</div>
         </div>
-        <CourageHearts courage={gameState.courage} compact />
+        <SpeakBank gameState={gameState} compact />
         <div className="flex-1">
           <HypeMeter hype={gameState.hype} fever={gameState.fever} compact />
         </div>
@@ -181,6 +181,9 @@ export function MobileTetrisGame({ difficulty, onBackToMenu, learner }: MobileTe
           onRotate={controls.rotate}
           onSoft={controls.soft}
           onHard={controls.hard}
+          onHold={controls.hold}
+          holdPiece={gameState.holdPiece}
+          holdUsed={gameState.holdUsed}
           onMicStart={g.talkStart}
           onMicStop={g.talkStop}
           micLive={g.speech.status === "listening"}

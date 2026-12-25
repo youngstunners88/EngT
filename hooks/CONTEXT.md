@@ -4,7 +4,7 @@ Stateful logic that screens use. Each hook belongs to one layer (see the layer t
 
 | Hook | Layer | Job |
 |---|---|---|
-| `use-game-state.ts` | Engine | Timers around the pure rules in `lib/engine/rules.ts`: gravity, hit-stop (`freeze`), Summon slow-down, Fever slow-mo and timer. Actions: move/rotate/drop, `completeTargetWord` (typed), `completeBySpeech`, `speechClose`. Takes `{ isPaused, pickWord, tune }` (director knobs, injected); never imports the learner model |
+| `use-game-state.ts` | Engine | Timers around the pure rules in `lib/engine/rules.ts`: gravity, hit-stop (`freeze`), Summon slow-down, Fever slow-mo and timer, and the engine clock the lock delay runs on (ms of play; stops while paused or frozen; moves are stamped with `clockNow()`, not the last tick). Actions: move/rotate/drop, `holdPiece`, `completeTargetWord` (typed), `completeBySpeech`, `speechClose`. Takes `{ isPaused, pickWord, tune }` (director knobs, injected); never imports the learner model |
 | `use-learner.ts` | Learner model | React surface over `lib/learner-store` + `lib/mastery`. All writes go through **one serial queue** and start from a fresh `store.load()` |
 | `use-learning-session.ts` | Bridge | `useDirector` (the Layer 3 director: `pickWord`, `tune` knobs, reasons per word, drill pairs) and `useLearningSession` (shown per `wordSeq`; `resolved` with stakes and first-try, from `history`; `noteSpoken` with heard / latency / hints and drill results; `noteTypedError`; `session_summary` at game over / restart / quit) |
 | `use-progress.ts` | Bridge (screens) | Event log → `lib/progress.ts` view model; download / import / delete; dev-only "add to the learning run" |

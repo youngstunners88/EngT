@@ -346,3 +346,101 @@ making the page public. Layer: rented hosting + page; built the static build; wh
 - **Files:** `app/layout.tsx`, `components/main-menu.tsx`, `components/tetris-game.tsx`, `components/mobile-tetris-game.tsx`,
   `components/progress/teacher-panel.tsx`, `hooks/use-progress.ts`, `scripts/recap.mjs`, `scripts/itch/trailer.sh`,
   `lib/sim/sim.spec.ts`, `distribution/itch/`, `CLAUDE.md`, `README.md`.
+
+
+## 2026-12-21 — Speaking points, no punishment, only "buried" ends a run, the Gloom moves below, richer FX
+
+**Change** (owner's playtest notes)
+- **Speaking no longer clears the word.** Saying it (or spelling it aloud) banks *speaking points* (100 × letters; 60 for
+  spelled) in a new Speaking bank on the side, fills Hype and hits a boss, but the word and its cells stay: it still has
+  to be typed or built. Paid once per encounter. If the encounter ends without the word said, the points it was worth
+  pop up ("Say it next time: +400 speaking") and are added to an "unspoken" tally, struck through. Never recoverable.
+- **No punishment for not speaking.** The fuse running out is now `fuse-out`: no junk rows, no Courage lost. An unsaid
+  word comes back later (comeback); a word that *was* said counts as learnt by voice (learner quality 5).
+- **Only a buried stack ends a run.** Courage can no longer end the game (the bug where a run ended with room left:
+  Gloom Surges cost hearts at timeout, snares cost hearts in danger). Courage hearts left the HUD (Speaking bank there now).
+- **Accidental words are celebrated.** Bonus words now always get a callout ("You built HER! +90", "Congratulations!"),
+  are said aloud (word clip, or an on-device browser voice), pay 3× more (30 × letters × floor) and their letters lift off
+  the board, line up and fly to the Word Book.
+- **The Gloom lives in a pit below the board** (16% of board width), no longer over the bottom rows.
+- **FX:** Pixi particles use code-drawn textures (sparks stretched along velocity, twinkling stars, glow puffs, white-hot
+  → tone colour); double shockwave rings with ease-out; flying letters get halos, comet trails and an arrival burst; spoken
+  letters fly to the Speaking bank; callout titles flip in letter by letter (CSS port of the hub's `kineticChars`).
+- 8 new lines (`speak-bank-*`, `bonus-*`, `timeup-*`) rendered with `npm run voice`.
+- Sim: voice personas say then type; the "flow zone" check now averages 6 seeds (longer runs made one seed swing
+  0.66–0.81; mean 0.74, band unchanged).
+
+**Why ComfyUI wasn't used:** this machine's GPU is a 2 GB GeForce 920MX with SD 1.5: too weak for useful FX sprites, and
+procedural textures are sharper and weigh nothing. Cloud generation (Runpod) is possible but costs credits; owner's call.
+
+**Layer:** engine (rules/adventure), feedback (fx hook, Pixi canvas, cast), screens (HUD, banner, summary).
+
+**Files:** `lib/engine/{rules,adventure,bonus-words}.ts` (+ tests), `types/game.ts`, `hooks/use-game-fx.ts`,
+`hooks/use-learning-session.ts`, `lib/sim/{run.ts,sim.spec.ts}`, `components/{fx-canvas,board-fx,stakes-hud,encounter-banner,
+run-summary,tetris-game,mobile-tetris-game}.tsx`, `components/cast/cast-stage.tsx`, `app/globals.css`, `data/announcer.json`,
+`public/audio/voice/*`.
+
+
+## 2026-12-22 — Blocks that move, a living Gloom, every short bonus word recorded
+
+**Change**
+- **Block motion** (`components/board-motion.tsx`): the live piece glides between steps; landing blocks squash and press on
+  the blocks below; gaps close with a fall and a small bounce; snare rows push up from under the floor. The engine keeps a
+  cell's object when it moves it, so this is worked out from the board alone: no rule, timing or input changed.
+- **Line clears:** a blade of light down the row, then the cells shatter from the middle outwards.
+- **The Gloom** redrawn: layered smoke, reaching arms, teeth; its eyes follow the falling piece.
+- **Bonus words are heard on every device:** 1,054 clips (all 3-4 letter words, 98% of accidental words in the sim), Piper,
+  packed in one 3.4 MB file because itch caps a build at 1,000 files. Longer words still use an on-device browser voice.
+- **Fixed, from 2026-12-21:** Play again couldn't be tapped on phones (the summary overflowed the narrow board under the
+  touch controls; it is now full-screen there); bursts whited out the board (now sized to the blocks, one light budget per
+  batch); callout titles lost their spaces and broke mid-word; the bonus popup repeated its callout; a particle flashed in
+  the screen's top-left corner.
+
+**Layer:** feedback / screens only. **Files:** `components/{board-motion,game-board,fx-canvas,board-fx,run-summary}.tsx`,
+`components/cast/*`, `hooks/{use-game-fx,use-announcer}.ts`, `lib/bonus-voice.ts`, `scripts/render-bonus-voice.mjs`,
+`public/audio/bonus-words.{bin,json}`, `app/globals.css`.
+
+
+## 2026-12-24 — Hold, lock delay, a safer voice route, type errors fail the build
+
+**Why:** the owner kept this stack as the main line and asked for the parts of PR #6 (built on `main`, not on this stack)
+that it lacked. The next piece was already shown in both shells, so nothing was added there.
+
+**Change**
+- **Hold** (tap Shift; the Hold box on desktop is also a button; a Hold button on the phone pad, showing the held piece):
+  once per piece. The held piece keeps its letters, gems and snares and comes back at the top in its spawn orientation.
+  Refused (nothing changes) if the piece coming in has no room. Burns no fuse. Shift counts only when released on its own,
+  so typing a capital letter never holds.
+- **Lock delay:** a piece that can't fall locks 500 ms of play after it touched down or after a move on the ground
+  (≤ 15 restarts per depth; reaching a lower row gives them back). Space still locks at once; ↓ no longer locks a resting
+  piece. The delay runs on an engine clock in `use-game-state.ts` that stops while paused or in hit-stop, and each move is
+  stamped with the exact time: stamping with the last 50 ms tick let pieces lock ~150 ms early when the page was busy.
+- **Voice route** (`/api/elevenlabs/speak`): the voice id was pasted into the ElevenLabs URL path, so a request could reach
+  other ElevenLabs endpoints with the owner's key, and any length of text could spend paid characters. Now: zod
+  validation, text 1–200 characters, body ≤ 2 KB, voice ids allowlisted (the game's voice + `ELEVENLABS_VOICE_IDS`),
+  10 s timeout, upstream error bodies never echoed.
+- **Build:** `typescript.ignoreBuildErrors` removed, so a type error fails `next build` (the itch build too). `npm run lint`
+  (ESLint isn't installed) replaced by `npm run check` (typecheck + tests).
+- **Fix:** duplicate React keys in the board fx overlay (a flash and a beam from the same event).
+
+**Layer:** engine (rules, timers), screens (both shells, touch pad), feedback (hold sound), server boundary (TTS route).
+
+**Files:** `lib/engine/rules.ts` (+ `hold-lock.test.ts`), `types/game.ts`, `hooks/{use-game-state,use-game-session,use-audio}.ts`,
+`components/{tetris-game,mobile-tetris-game,touch-pad,arena-hud,board-fx}.tsx`, `app/api/elevenlabs/speak/route.ts`
+(+ `route.test.ts`), `vitest.config.ts`, `next.config.mjs`, `package.json`, `.env.example`, `CLAUDE.md`, CONTEXT files,
+skill `engt-game-feel`.
+
+**Verified:** `npm run typecheck` 0 errors; `npm test` 139/139 (19 new); `npm run sim` 7/7 with the same numbers as
+before (it drives `rules.ts` directly; only the report's date changed, not committed); `npm run build` passes with type
+checking. The itch build's `next build` step (ITCH=1 on a copy without `app/api`, tests and `lib/sim`) also passes with
+type checking; that copy was made with tar because `rsync` isn't installed here, so `npm run build:itch` itself wasn't
+run. Scripted Playwright on the production build, repeated at 1280×800, 1024×768 and 375×667 (phone): hold puts the
+piece aside, works once per piece, is available again for the next one; Shift + a letter doesn't hold; clicking Hold then
+pressing Space doesn't hold again; a soft drop onto the stack locks 509–632 ms after the landing press (timed in the
+page); sliding on the ground for ~1.8 s keeps the piece in play and it locks 497–550 ms after the last move; the game
+screens don't scroll; buried → Play again starts with an empty hold. The only console error is the Vercel Analytics 404
+outside Vercel.
+
+**Not verified:** real phones and a real keyboard; how the hold sound sounds.
+
+**Seen, not changed:** the menu is taller than the window at 1280×800 (914 px) and 375×667 (1,106 px).

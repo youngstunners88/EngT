@@ -18,6 +18,13 @@ export const VOICE_BLAST_POINTS = 800
 /** Word Burst read backwards or diagonally: the base burst score × this ("Sharp Eyes"; owner-tunable). */
 export const SHARP_EYES_MULT = 1.25
 export const GLOOM_SURGE_ROWS = 2
+/** Speaking points per letter: said whole vs spelled aloud. Paid once per encounter; the word stays to be built. */
+export const SPEAK_POINTS_PER_LETTER = { spoken: 100, spelled: 60 } as const
+
+/** Speaking points a word is worth (what the player banks, or sees slip away if they never say it). */
+export function speakPointsFor(word: string, how: "spoken" | "spelled" = "spoken"): number {
+  return word.length * SPEAK_POINTS_PER_LETTER[how]
+}
 export const HIT_STOP_MS = { voice: 90, quake: 70, boss: 120 } as const
 
 /** Pieces the player has to resolve a word: 10, −1 every two levels, min 6; boss floors −2. */

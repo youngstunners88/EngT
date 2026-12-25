@@ -4,6 +4,7 @@
  * End of a run: the Word Book. Words spoken / spelled / typed / burst / missed, Fevers, bosses beaten,
  * and a "Say them again" rapid-fire round over the words that weren't spoken (speaking practice that feeds SM-2).
  */
+import { createPortal } from "react-dom"
 import { asset } from "@/lib/static-build"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import type { GameState, WordData } from "@/types/game"
@@ -75,12 +76,14 @@ export function RunSummary({ gameState, announcer, onRestart, onReview, compact 
     return () => void delete w.__engtReviewSay
   }, [mode, simulate])
 
-  const headline = gameState.endReason === "courage" ? "Courage lost" : "Buried"
+  const headline = "Buried"
   const found = gameState.bonusFinds.filter((f) => !f.repeat).map((f) => f.word)
 
-  return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 rounded-2xl">
-      <div className={`w-full ${compact ? "max-w-[96%]" : "max-w-[92%]"} text-center fx-gameover`}>
+  // Phones: the board is only ~150 px wide, so the summary takes the whole screen (a portal, because the board is a CSS
+  // size container and would trap `fixed`). Otherwise its buttons slide under the touch controls and can't be tapped.
+  const panel = (
+    <div className={`${compact ? "fixed z-50 bg-slate-950/90 overflow-y-auto" : "absolute z-30 bg-black/80 rounded-2xl"} inset-0 flex items-center justify-center backdrop-blur-sm p-3`}>
+      <div className={`w-full ${compact ? "max-w-sm m-auto" : "max-w-[92%]"} text-center fx-gameover`}>
         {mode === "summary" || done ? (
           <>
             <div className="text-rose-400 font-black tracking-widest text-[clamp(1.4rem,8cqw,2.6rem)] leading-none uppercase">{done ? "Well spoken!" : headline}</div>
@@ -95,12 +98,14 @@ export function RunSummary({ gameState, announcer, onRestart, onReview, compact 
               </div>
             )}
             <div className="mt-3 grid grid-cols-3 gap-1.5 text-[clamp(10px,3.2cqw,13px)]">
-              <Tile label="Spoken" value={count("spoken") + count("spelled")} tone="text-amber-300" icon={<Mic className="w-3.5 h-3.5" />} />
+              <Tile label="Spoken" value={h.filter((x) => x.how === "spoken" || x.how === "spelled" || x.said).length} tone="text-amber-300" icon={<Mic className="w-3.5 h-3.5" />} />
               <Tile label="Typed / burst" value={count("typed") + count("burst")} tone="text-sky-300" icon={<BookOpen className="w-3.5 h-3.5" />} />
               <Tile label="Missed" value={count("missed")} tone="text-rose-300" icon={<X className="w-3.5 h-3.5" />} />
               <Tile label="Fevers" value={gameState.fevers} tone="text-fuchsia-300" icon={<Flame className="w-3.5 h-3.5" />} />
               <Tile label="Bosses" value={gameState.realm} tone="text-rose-200" icon={<Skull className="w-3.5 h-3.5" />} />
               <Tile label="Floor" value={gameState.level} tone="text-violet-200" />
+              <Tile label="Speaking pts" value={gameState.speakPoints} tone="text-amber-200" icon={<Mic className="w-3.5 h-3.5" />} />
+              <Tile label="Unspoken pts" value={gameState.speakMissed} tone="text-white/40" />
             </div>
             <div className="mt-4 flex flex-col gap-2 items-center">
               {!done && review.length > 0 && (
@@ -160,6 +165,7 @@ export function RunSummary({ gameState, announcer, onRestart, onReview, compact 
       </div>
     </div>
   )
+  return compact ? createPortal(panel, document.body) : panel
 }
 
 function Tile({ label, value, tone, icon }: { label: string; value: number; tone: string; icon?: React.ReactNode }) {

@@ -5,7 +5,7 @@
  * the shake wrapper, the flash / light-beam overlay, the character callouts, and special-cell styling.
  * Driven entirely by hooks/use-game-fx.ts; no game rules here.
  */
-import { useEffect, useRef, type ReactNode, type RefObject } from "react"
+import { Fragment, useEffect, useRef, type ReactNode, type RefObject } from "react"
 import gsap from "gsap"
 import { prefersReducedMotion } from "@/hooks/use-reduced-motion"
 import type { CellKind } from "@/types/game"
@@ -56,8 +56,9 @@ export function BoardFxOverlay({ fx }: { fx?: FxState }) {
   if (!fx) return null
   return (
     <div className="absolute inset-0 pointer-events-none overflow-hidden rounded-[4cqw]">
-      {fx.flash && <div key={fx.flash.key} className={`absolute inset-0 fx-flash fx-flash-${fx.flash.tone}`} />}
-      {fx.beamKey !== null && <div key={fx.beamKey} className="fx-beam" />}
+      {/* Flash and beam can come from the same event id: prefix the keys so siblings never collide. */}
+      {fx.flash && <div key={`flash-${fx.flash.key}`} className={`absolute inset-0 fx-flash fx-flash-${fx.flash.tone}`} />}
+      {fx.beamKey !== null && <div key={`beam-${fx.beamKey}`} className="fx-beam" />}
       {fx.callout && <CalloutCard callout={fx.callout} />}
     </div>
   )
@@ -75,7 +76,25 @@ function CalloutCard({ callout }: { callout: Callout }) {
         <div className="uppercase tracking-[0.18em] opacity-70 font-semibold text-[clamp(8px,2.6cqw,12px)]">
           {callout.speaker}
         </div>
-        <div className="font-black uppercase leading-tight text-[clamp(15px,7cqw,30px)]">{callout.title}</div>
+        <div className="font-black uppercase leading-tight text-[clamp(15px,7cqw,30px)] fx-kinetic" aria-label={callout.title}>
+          {/* Kinetic type (after the hub's anime.js kineticChars preset, in CSS): each letter flips up into place. */}
+          {/* Letters are grouped by word so a line only ever breaks at a space. */}
+          {callout.title.split(" ").map((word, w, all) => {
+            const before = all.slice(0, w).join(" ").length
+            return (
+              <Fragment key={w}>
+                {w > 0 && " "}
+                <span className="inline-block whitespace-nowrap" aria-hidden>
+                  {word.split("").map((ch, i) => (
+                    <i key={i} style={{ animationDelay: `${(before + i) * 22}ms` }}>
+                      {ch}
+                    </i>
+                  ))}
+                </span>
+              </Fragment>
+            )
+          })}
+        </div>
         <div className="italic leading-snug text-[clamp(10px,3.4cqw,15px)]">{callout.line}</div>
       </div>
     </div>

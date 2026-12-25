@@ -1,10 +1,11 @@
 /**
  * The game's state transitions as pure functions: lock a piece, resolve a word (spoken / spelled / typed /
- * burst), the fuse and Gloom Surge, Courage, Hype → Fever, boss floors, rotation with wall kicks, the 7-bag.
+ * burst), the fuse and Gloom Surge, Courage, Hype → Fever, boss floors, rotation with wall kicks, the 7-bag, Hold and
+ * the lock delay (moves take an engine time `t`; the hook owns the clock).
  * Layer 2 (engine). Randomness and word choice are injected (`Deps`) so tests can drive every branch.
  * `hooks/use-game-state.ts` owns only the timers and React state around these.
  */
-import type { BoardCell, GameEvent, GameState, Piece, WordData, WordDirection, WordHow } from "@/types/game"
+import type { BoardCell, GameEvent, GameState, LockState, Piece, WordData, WordDirection, WordHow } from "@/types/game"
 import { TETRIS_PIECES } from "@/data/pieces"
 import { WORD_LISTS } from "@/data/words"
 import {
@@ -27,19 +28,17 @@ import {
 import {
   BOSS_DAMAGE,
   FEVER_POINTS_MULT,
-  GLOOM_SURGE_ROWS,
   HIT_STOP_MS,
   HYPE,
   MAX_COURAGE,
   SPOKEN_STREAK_FOR_COURAGE,
-  VOICE_BLAST_POINTS,
   SHARP_EYES_MULT,
   addHype,
+  speakPointsFor,
   fuseFor,
   fuseWarnAt,
   isBossFloor,
   junkCells,
-  voiceBlastCells,
 } from "./adventure"
 import { BONUS_PER_LOCK, bonusPoints, scanBonusWords } from "./bonus-words"
 
@@ -149,6 +148,105 @@ export function rotate(piece: Piece, board: Board): Piece | null {
   return null
 }
 
+// ── Moves, lock delay, Hold ──────────────────────────────────────────────
+
+/** A grounded piece locks this long after it touched down or after the last move that restarted the timer (ms of play). */
+export const LOCK_DELAY_MS = 500
+/** Moves that may restart the lock timer at one depth. Reaching a lower row gives them back. */
+export const LOCK_RESETS = 15
+
+export const freshLock = (): LockState => ({ since: null, resets: 0, lowest: -1 })
+
+const bottomOf = (p: Piece) => p.row + Math.max(...p.blocks.map((b) => b.row))
+
+/** The falling piece rests on the stack or the floor. */
+export function isGrounded(s: Pick<GameState, "currentPiece" | "board">): boolean {
+  const p = s.currentPiece
+  return !!p && !fits(p, p.row + 1, p.col, s.board)
+}
+
+/** The piece took a step (shift, turn, fall) at engine time `t`: keep the lock clock in step. */
+function stepTo(s: GameState, piece: Piece, t: number): GameState {
+  let { since, resets, lowest } = s.lock
+  const bottom = bottomOf(piece)
+  if (bottom > lowest) {
+    lowest = bottom
+    resets = 0
+  }
+  if (fits(piece, piece.row + 1, piece.col, s.board)) since = null // in the air again
+  else if (since === null) since = t // just touched down
+  else if (resets < LOCK_RESETS) {
+    since = t // a move on the ground buys another full delay
+    resets += 1
+  }
+  return { ...s, currentPiece: piece, lock: { since, resets, lowest } }
+}
+
+/** Move the falling piece one column (-1 left, +1 right). */
+export function shift(s: GameState, dc: -1 | 1, t: number): GameState {
+  const p = s.currentPiece
+  if (!p || s.gameOver || !fits(p, p.row, p.col + dc, s.board)) return s
+  return stepTo(s, { ...p, col: p.col + dc }, t)
+}
+
+/** Rotate the falling piece clockwise (with wall kicks). */
+export function turn(s: GameState, t: number): GameState {
+  const p = s.currentPiece
+  if (!p || s.gameOver) return s
+  const r = rotate(p, s.board)
+  return r ? stepTo(s, r, t) : s
+}
+
+/** Gravity or a soft drop: one row down. A piece that can't fall waits out its lock delay instead of locking. */
+export function fall(s: GameState, t: number): GameState {
+  const p = s.currentPiece
+  if (!p || s.gameOver) return s
+  if (fits(p, p.row + 1, p.col, s.board)) return stepTo(s, { ...p, row: p.row + 1 }, t)
+  return s.lock.since === null ? { ...s, lock: { ...s.lock, since: t } } : s
+}
+
+/** Does the lock clock need attention at time `t`? (Cheap check, so the timer loop only updates state when it does.) */
+export function needsSettle(s: GameState, t: number): boolean {
+  if (!s.currentPiece || s.gameOver) return false
+  const grounded = isGrounded(s)
+  if (s.lock.since === null) return grounded
+  return !grounded || t - s.lock.since >= LOCK_DELAY_MS
+}
+
+/** Run the lock clock: start it on touch-down, stop it if the ground went away (a strike), lock when it runs out. */
+export function settle(s: GameState, t: number, deps: Deps): GameState {
+  if (!needsSettle(s, t)) return s
+  if (!isGrounded(s)) return { ...s, lock: { ...s.lock, since: null } }
+  if (s.lock.since === null) return { ...s, lock: { ...s.lock, since: t } }
+  return lockPiece(s, deps)
+}
+
+/** The piece back in its spawn orientation and position, keeping its letters, gems and snares (for Hold). */
+export function spawnForm(piece: Piece): Piece {
+  const t = TETRIS_PIECES.find((x) => x.shape === piece.shape)
+  if (!t || t.blocks.length !== piece.blocks.length) return { ...piece, row: 0 }
+  // rotate() keeps block order, so block i of the piece is block i of its template.
+  return { ...piece, row: t.row, col: t.col, blocks: t.blocks.map((b, i) => ({ ...piece.blocks[i], row: b.row, col: b.col })) }
+}
+
+/**
+ * Hold: put the falling piece aside, once per piece. An empty hold lets the next piece in now; otherwise the held
+ * piece swaps back in at the top. Refused (no change) if the piece coming in has no room. Burns no fuse.
+ */
+export function hold(s: GameState, deps: Deps): GameState {
+  const p = s.currentPiece
+  if (!p || s.gameOver || s.holdUsed) return s
+  const stored = spawnForm(p)
+  if (!s.holdPiece) {
+    const next = s.nextPiece
+    if (!next || !fits(next, next.row, next.col, s.board)) return s
+    return { ...spawn({ ...s, currentPiece: null }, deps), holdPiece: stored, holdUsed: true }
+  }
+  const back = spawnForm(s.holdPiece)
+  if (!fits(back, back.row, back.col, s.board)) return s
+  return { ...s, currentPiece: back, holdPiece: stored, holdUsed: true, lock: freshLock() }
+}
+
 // ── Words ───────────────────────────────────────────────────────────────
 
 const NEXT_TIER: Record<Difficulty, Difficulty> = { easy: "medium", medium: "hard", hard: "hard" }
@@ -169,6 +267,9 @@ export function initialState(deps: Deps): GameState {
     board: emptyBoard(),
     currentPiece: null,
     nextPiece: createPiece(dealt.index, target.word, 1, false, rand),
+    holdPiece: null,
+    holdUsed: false,
+    lock: freshLock(),
     bag: dealt.bag,
     score: 0,
     level: 1,
@@ -187,6 +288,9 @@ export function initialState(deps: Deps): GameState {
     wordSeq: 1,
     fuse: { left: total, total },
     courage: MAX_COURAGE,
+    speakPoints: 0,
+    speakMissed: 0,
+    said: null,
     hype: 0,
     fever: false,
     boss: null,
@@ -209,7 +313,16 @@ export function spawn(s: GameState, deps: Deps): GameState {
   const dealt = dealFromBag(s.bag, rand)
   const next = createPiece(dealt.index, s.targetWord.word, s.level, s.boss !== null, rand, snareMultOf(deps))
   const blocked = !fits(piece, piece.row, piece.col, s.board)
-  return { ...s, currentPiece: blocked ? null : piece, nextPiece: next, bag: dealt.bag, gameOver: blocked, endReason: blocked ? "buried" : s.endReason }
+  return {
+    ...s,
+    currentPiece: blocked ? null : piece,
+    nextPiece: next,
+    bag: dealt.bag,
+    holdUsed: false,
+    lock: freshLock(),
+    gameOver: blocked,
+    endReason: blocked ? "buried" : s.endReason,
+  }
 }
 
 /**
@@ -234,7 +347,7 @@ function nextEncounter(s: GameState, deps: Deps, learned: WordData[], level: num
   }
   const total = fuseTotal(level, boss !== null, deps)
   events.push({ type: "word-summoned", intensity: boss ? 1 : 0.5, word: target.word, wordId: target.id })
-  return { patch: { targetWord: target, wordSeq: s.wordSeq + 1, fuse: { left: total, total }, boss, comeback }, events }
+  return { patch: { targetWord: target, wordSeq: s.wordSeq + 1, fuse: { left: total, total }, boss, comeback, said: null }, events }
 }
 
 function damageBoss(s: Pick<GameState, "boss">, amount: number, board: Board, events: NewEvent[]) {
@@ -249,33 +362,42 @@ function damageBoss(s: Pick<GameState, "boss">, amount: number, board: Board, ev
   return { boss: null, board: removeCellsWithGravity(board, junk), defeated: true }
 }
 
+/** The encounter is ending: if the word was never said aloud, show the speaking points that just slipped away. */
+function speakMissedEvent(s: GameState): { event: NewEvent | null; missed: number } {
+  if (s.said) return { event: null, missed: 0 }
+  const pts = speakPointsFor(s.targetWord.word)
+  return { event: { type: "speak-missed", intensity: 0.3, points: pts, word: s.targetWord.word, wordId: s.targetWord.id }, missed: pts }
+}
+
 /**
  * A word was resolved. `cells` leave the board; gems pay out; a word in danger also brings the light (redemption);
  * then streak, hype, courage, boss damage, history and the next encounter.
  */
-function resolveWord(s: GameState, board: Board, cells: Pos[], how: Exclude<WordHow, "missed">, deps: Deps, opts: { loud?: boolean; direction?: WordDirection } = {}) {
+function resolveWord(s: GameState, board: Board, cells: Pos[], how: Exclude<WordHow, "missed" | "spoken" | "spelled">, deps: Deps, opts: { loud?: boolean; direction?: WordDirection } = {}) {
   const now = (deps.now ?? Date.now)()
   const events: NewEvent[] = []
   const target = s.targetWord
   const wasDanger = s.danger || isDanger(board)
   const streak = s.streak + 1
   const mult = s.fever ? FEVER_POINTS_MULT : 1
-  const spoken = how === "spoken"
+  // Saying the word earlier this encounter makes the build count as a voiced word (Courage streak, boss voice damage).
+  const spoken = s.said === "spoken"
 
-  const base = spoken ? VOICE_BLAST_POINTS * streak : how === "spelled" ? 650 * streak : 500 * streak
+  const base = 500 * streak
   let points = base
-  const type = spoken ? "voice-blast" : how === "spelled" ? "spell-cast" : how === "typed" ? "letter-strike" : "word-burst"
+  const type = how === "typed" ? "letter-strike" : "word-burst"
   events.push({
     type,
-    intensity: spoken ? 1 : Math.min(0.4 + cells.length * 0.08, 1),
+    intensity: Math.min(0.4 + cells.length * 0.08, 1),
     cells: snapshot(board, cells),
     points: base * mult,
     count: cells.length,
     word: target.word,
     wordId: target.id,
-    freezeMs: spoken ? HIT_STOP_MS.voice : undefined,
     direction: opts.direction,
   })
+  const sm = speakMissedEvent(s)
+  if (sm.event) events.push(sm.event)
   // Sharp Eyes: the word was found reading backwards or diagonally.
   if (how === "burst" && opts.direction && isSharpEyes(opts.direction)) {
     const bonus = Math.round(base * (SHARP_EYES_MULT - 1))
@@ -299,28 +421,20 @@ function resolveWord(s: GameState, board: Board, cells: Pos[], how: Exclude<Word
     events.push({ type: "gem", intensity: 0.7, count: gems.length, points: gemPoints * mult })
   }
 
-  // Hype: only the voice fills it.
-  let hype = s.hype
-  let fever = s.fever
-  if (spoken || how === "spelled") {
-    const r = addHype(hype, (spoken ? HYPE.correct : HYPE.spelled) + (opts.loud ? HYPE.loud : 0), fever)
-    hype = r.hype
-    if (r.fever) {
-      fever = true
-      events.push({ type: "fever-start", intensity: 1 })
-    }
-  }
+  // Hype: only the voice fills it, and speak() already paid it.
+  const hype = s.hype
+  const fever = s.fever
 
   // Courage: a gem blasted by voice, or every 5 words spoken in a row.
   let courage = s.courage
-  const spokenStreak = spoken ? s.spokenStreak + 1 : s.spokenStreak
+  const spokenStreak = s.said ? s.spokenStreak : 0
   if (courage < MAX_COURAGE && ((spoken && gems.length > 0) || (spoken && spokenStreak % SPOKEN_STREAK_FOR_COURAGE === 0))) {
     courage += 1
     events.push({ type: "courage-gained", intensity: 0.8, count: courage })
   }
 
   // Boss.
-  const hit = damageBoss(s, spoken ? BOSS_DAMAGE.voice : BOSS_DAMAGE.word, next, events)
+  const hit = damageBoss(s, BOSS_DAMAGE.word, next, events)
   next = hit.board
   let lastBossFloor = s.lastBossFloor
   let realm = s.realm
@@ -356,23 +470,60 @@ function resolveWord(s: GameState, board: Board, cells: Pos[], how: Exclude<Word
     danger,
     hype,
     fever,
-    fevers: s.fevers + (fever && !s.fever ? 1 : 0),
     courage,
+    speakMissed: s.speakMissed + sm.missed,
     lastBossFloor,
     realm,
-    history: [...s.history, { seq: s.wordSeq, wordId: target.id, word: target.word, how, at: now, ...(opts.direction ? { direction: opts.direction } : {}) }],
+    history: [...s.history, { seq: s.wordSeq, wordId: target.id, word: target.word, how, at: now, ...(opts.direction ? { direction: opts.direction } : {}), ...(s.said ? { said: s.said } : {}) }],
     completedWords: [...s.completedWords, { word: target.word, positions: cells, direction: [0, 0], timestamp: now }],
     showWordAnimation: true,
   }
   return { state: { ...state, ...withEvents(s, events) } }
 }
 
-/** The player said the word ("correct") or spelled it aloud ("spelled"). */
+/**
+ * The player said the word ("correct") or spelled it aloud ("spelled"): bank its speaking points (once per encounter).
+ * Nothing leaves the board and the encounter goes on: the word still has to be built or typed.
+ * Speaking fills Hype, grows the spoken streak (Courage) and hits a boss; it never ends the word.
+ */
 export function speak(s: GameState, verdict: "correct" | "spelled", deps: Deps, opts: { loud?: boolean } = {}): GameState {
-  if (s.gameOver) return s
-  const word = s.targetWord.word
-  const cells = verdict === "correct" ? voiceBlastCells(s.board, word) : pickStrikeCells(s.board, word, word.length + 2)
-  return resolveWord(s, s.board, cells, verdict === "correct" ? "spoken" : "spelled", deps, opts).state
+  void deps
+  if (s.gameOver || s.said) return s
+  const how = verdict === "correct" ? "spoken" : "spelled"
+  const spoken = how === "spoken"
+  const target = s.targetWord
+  const mult = s.fever ? FEVER_POINTS_MULT : 1
+  const pts = speakPointsFor(target.word, how)
+  const events: NewEvent[] = [
+    { type: spoken ? "voice-blast" : "spell-cast", intensity: spoken ? 1 : 0.7, points: pts * mult, word: target.word, wordId: target.id, freezeMs: spoken ? HIT_STOP_MS.voice : undefined },
+  ]
+  const r = addHype(s.hype, (spoken ? HYPE.correct : HYPE.spelled) + (opts.loud ? HYPE.loud : 0), s.fever)
+  if (r.fever) events.push({ type: "fever-start", intensity: 1 })
+  let courage = s.courage
+  const spokenStreak = spoken ? s.spokenStreak + 1 : s.spokenStreak
+  if (courage < MAX_COURAGE && spoken && spokenStreak % SPOKEN_STREAK_FOR_COURAGE === 0) {
+    courage += 1
+    events.push({ type: "courage-gained", intensity: 0.8, count: courage })
+  }
+  const hit = damageBoss(s, spoken ? BOSS_DAMAGE.voice : BOSS_DAMAGE.word, s.board, events)
+  const defeated = hit.defeated && s.boss
+  return {
+    ...s,
+    board: hit.board,
+    boss: hit.boss,
+    lastBossFloor: defeated ? s.boss!.floor : s.lastBossFloor,
+    realm: defeated ? s.realm + 1 : s.realm,
+    said: how,
+    score: s.score + pts * mult,
+    speakPoints: s.speakPoints + pts * mult,
+    hype: r.hype,
+    fever: s.fever || r.fever,
+    fevers: s.fevers + (r.fever ? 1 : 0),
+    courage,
+    spokenStreak,
+    danger: defeated ? isDanger(hit.board) : s.danger,
+    ...withEvents(s, events),
+  }
 }
 
 /** A near miss: a little Hype for trying out loud, and the coach repeats it slowly. */
@@ -474,6 +625,7 @@ export function lockPiece(s: GameState, deps: Deps): GameState {
   let streak = s.streak
   let courage = s.courage
   let overflow = false
+  // Only a buried stack ends a run (overflow). Courage never does.
   if (snareRow !== null && full.includes(snareRow)) {
     events.push({ type: "defused", intensity: 0.6, points: 300 * s.level * mult })
     gained += 300 * s.level
@@ -483,10 +635,6 @@ export function lockPiece(s: GameState, deps: Deps): GameState {
     board = risen.board
     overflow = risen.overflow
     events.push({ type: "snare", intensity: 0.85, brokeStreak: streak > 0 })
-    if (s.danger || isDanger(board)) {
-      courage -= 1
-      events.push({ type: "courage-lost", intensity: 0.9, count: courage })
-    }
     streak = 0
   }
 
@@ -535,10 +683,9 @@ export function lockPiece(s: GameState, deps: Deps): GameState {
     realm,
   }
 
-  const dead = overflow || courage <= 0
-  if (dead) {
+  if (overflow) {
     const danger = isDanger(board)
-    return { ...state, danger, gameOver: true, endReason: courage <= 0 ? "courage" : "buried", ...withEvents(s, [...events, ...dangerEvents(s.danger, danger)]) }
+    return { ...state, danger, gameOver: true, endReason: "buried", ...withEvents(s, [...events, ...dangerEvents(s.danger, danger)]) }
   }
 
   // Word Burst: spelled on the board.
@@ -557,30 +704,21 @@ export function lockPiece(s: GameState, deps: Deps): GameState {
   if (left > 0) {
     state = { ...state, fuse: { ...s.fuse, left } }
   } else {
-    // Gloom Surge: junk rises, Courage cracks, the word is missed and will come back.
-    for (let i = 0; i < GLOOM_SURGE_ROWS && !overflow; i++) {
-      const r = riseJunkRow(board, rand)
-      board = r.board
-      overflow = r.overflow
-    }
-    courage -= 1
-    events.push({ type: "gloom-surge", intensity: 1, word: s.targetWord.word, wordId: s.targetWord.id, count: GLOOM_SURGE_ROWS })
-    events.push({ type: "courage-lost", intensity: 1, count: courage })
+    // The fuse burnt out. No penalty: nothing rises, no Courage lost. A word said aloud counts as learnt by voice
+    // (its speaking points stay banked); a word never said shows the points that slipped away and comes back later.
     const missed = s.targetWord
+    const said = s.said
+    events.push({ type: "fuse-out", intensity: 0.4, word: missed.word, wordId: missed.id })
+    const sm = speakMissedEvent(s)
+    if (sm.event) events.push(sm.event)
     state = {
       ...state,
-      board,
-      courage,
-      streak: 0,
-      spokenStreak: 0,
-      history: [...s.history, { seq: s.wordSeq, wordId: missed.id, word: missed.word, how: "missed", at: now }],
+      streak: said ? state.streak : 0,
+      speakMissed: s.speakMissed + sm.missed,
+      history: [...s.history, { seq: s.wordSeq, wordId: missed.id, word: missed.word, how: said ?? "missed", at: now }],
     }
-    if (overflow || courage <= 0) {
-      const danger = isDanger(board)
-      return { ...state, danger, gameOver: true, endReason: courage <= 0 ? "courage" : "buried", ...withEvents(s, [...events, ...dangerEvents(s.danger, danger)]) }
-    }
-    const enc = nextEncounter({ ...state, comeback: null }, deps, s.learnedWords, state.level)
-    state = { ...state, ...enc.patch, comeback: missed }
+    const enc = nextEncounter({ ...state, comeback: null }, deps, said ? [...s.learnedWords, missed] : s.learnedWords, state.level)
+    state = { ...state, ...enc.patch, comeback: said ? state.comeback : missed }
     events.push(...enc.events)
   }
 

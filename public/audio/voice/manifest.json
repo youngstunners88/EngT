@@ -74,7 +74,15 @@
     "boss-hit-2": "/audio/voice/boss-hit-2.mp3",
     "boss-down": "/audio/voice/boss-down.mp3",
     "gem-zip": "/audio/voice/gem-zip.mp3",
-    "rumble-1": "/audio/voice/rumble-1.mp3"
+    "rumble-1": "/audio/voice/rumble-1.mp3",
+    "speak-bank-1": "/audio/voice/speak-bank-1.mp3",
+    "speak-bank-2": "/audio/voice/speak-bank-2.mp3",
+    "speak-bank-3": "/audio/voice/speak-bank-3.mp3",
+    "timeup-1": "/audio/voice/timeup-1.mp3",
+    "timeup-2": "/audio/voice/timeup-2.mp3",
+    "bonus-1": "/audio/voice/bonus-1.mp3",
+    "bonus-2": "/audio/voice/bonus-2.mp3",
+    "bonus-3": "/audio/voice/bonus-3.mp3"
   },
   "words": {
     "1": "/audio/words/1.mp3",

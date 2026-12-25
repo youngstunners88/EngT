@@ -66,7 +66,11 @@ describe("simulated learners", () => {
 
   it("average learner: first-try success converges into the flow zone without flip-flopping", () => {
     const r = get("average").on
-    const late = rate(r, SESSIONS - 4)
+    // Mean over 6 seeds: since a run only ends when buried (2026-12-21), runs go longer and one seed alone swings
+    // ±8 points (0.66–0.81 over 12 seeds, mean 0.74). Same band, less noise.
+    const p = PERSONAS.find((x) => x.id === "average")!
+    const seeds = [r, ...Array.from({ length: 5 }, (_, k) => runPersona({ ...p, seed: p.seed + 1000 * (k + 1) }, { director: true, sessions: SESSIONS }))]
+    const late = seeds.reduce((a, x) => a + rate(x, SESSIONS - 4), 0) / seeds.length
     expect(late).toBeGreaterThanOrEqual(0.7)
     expect(late).toBeLessThanOrEqual(0.9)
     expect(reversals(r)).toBeLessThanOrEqual(3)

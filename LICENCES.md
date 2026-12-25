@@ -9,6 +9,7 @@
 | Hero voices (when rendered) | `public/audio/voice-el/` | [ElevenLabs](https://elevenlabs.io) TTS, premade voices Jessica, Callum, Laura, Brian, David, Charlie; rendered by `npm run voice:el` | ElevenLabs **paid Starter plan** (owner's key, confirmed 2026-12-05): commercial use allowed, no attribution required. Do **not** render with the free-tier key in `~/.env` (non-commercial). | — |
 | Speech recognition (runtime, not shipped) | `app/api/speech/check` | Groq `whisper-large-v3-turbo` (server-side); browser Web Speech API fallback | Groq API terms; nothing stored | — |
 | Drill word voice clips (58) | `public/audio/words/1000..1057*.mp3` | Piper `en_GB-alba-medium` (as above), `npm run voice` | CC BY 4.0 | as above |
+| Bonus word voice clips (1,054) | `public/audio/bonus-words.bin` (+ `.json` index) | Piper `en_GB-alba-medium` (as above), `npm run voice:bonus` | CC BY 4.0 | as above |
 | Pronunciations (ARPAbet) | `data/phonemes.ts` | Hand-transcribed for this project; **no** pronouncing dictionary (CMUdict etc.) is bundled | Project's own | — |
 | Minimal pairs, word scenes, articulation tips | `data/drills.ts`, `data/word-art.json`, `lib/phonetics.ts` | Written for this project | Project's own | — |
 | EngT SFX: mastery chime, drill ding, page turn | `public/audio/sfx/`; sources `~/creative-hub/sfx/engt/make-engt-sfx.sh` | Synthesised with ffmpeg (`aevalsrc`, `anoisesrc`); no samples | Project's own | — |

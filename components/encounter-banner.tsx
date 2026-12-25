@@ -13,7 +13,7 @@ import gsap from "gsap"
 import type { GameState } from "@/types/game"
 import type { EncounterState } from "@/hooks/use-encounter"
 import type { SpeechCheckApi } from "@/hooks/use-speech-check"
-import { fuseWarnAt } from "@/lib/engine/adventure"
+import { fuseWarnAt, speakPointsFor } from "@/lib/engine/adventure"
 import { prefersReducedMotion } from "@/hooks/use-reduced-motion"
 import { Mic, MicOff, Volume2, Skull } from "lucide-react"
 
@@ -207,7 +207,9 @@ export function EncounterBanner({ gameState, encounter, typedWord, speech, canSp
                     ? `Heard: “${heard}”`
                     : speech.permission === "unknown" && canSpeak
                       ? "The first time, your browser asks to use the mic: click Allow"
-                      : "Say it: Voice Blast · Type it: Strike · Spell it on the board: Burst"}
+                      : gameState.said
+                        ? "Speaking points banked! Now type it or build it on the board"
+                        : `Say it for +${speakPointsFor(gameState.targetWord.word)} speaking points · then type it or build it`}
             </div>
           </div>
         </div>

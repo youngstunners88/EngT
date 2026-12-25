@@ -6,6 +6,8 @@
  */
 import { useCallback, useEffect, useRef, type ReactNode } from "react"
 import { ArrowLeft, ArrowRight, ArrowDown, RotateCw, ChevronsDown, Mic, MicOff } from "lucide-react"
+import type { Piece } from "@/types/game"
+import { NextPiece } from "./arena-hud"
 
 function useHold(fn: () => void, repeat: boolean) {
   const t = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -66,12 +68,34 @@ function MicPad({ onStart, onStop, live, opening, calling, disabled, blocked }: 
   )
 }
 
+/** Hold: tap to put the falling piece aside or swap it with the held one (once per piece). Shows what is held. */
+function HoldPad({ onPress, piece, used }: { onPress: () => void; piece: Piece | null; used: boolean }) {
+  return (
+    <button
+      aria-label={piece ? "Hold: swap the falling piece with the held one" : "Hold: put the falling piece aside"}
+      disabled={used}
+      onPointerDown={(e) => {
+        e.preventDefault()
+        onPress()
+      }}
+      onContextMenu={(e) => e.preventDefault()}
+      className="touch-none select-none rounded-2xl border bg-sky-700/50 border-sky-300/40 text-white flex flex-col items-center justify-center gap-1 active:scale-95 transition-transform disabled:opacity-60"
+    >
+      {piece ? <NextPiece piece={piece} size={8} dim={used} /> : null}
+      <span className="font-black text-[10px] uppercase tracking-wider leading-none">Hold</span>
+    </button>
+  )
+}
+
 export function TouchPad({
   onLeft,
   onRight,
   onRotate,
   onSoft,
   onHard,
+  onHold,
+  holdPiece,
+  holdUsed,
   onMicStart,
   onMicStop,
   micLive,
@@ -85,6 +109,9 @@ export function TouchPad({
   onRotate: () => void
   onSoft: () => void
   onHard: () => void
+  onHold: () => void
+  holdPiece: Piece | null
+  holdUsed: boolean
   onMicStart: () => void
   onMicStop: () => void
   micLive: boolean
@@ -95,13 +122,14 @@ export function TouchPad({
 }) {
   const base = "bg-slate-800/80 border-white/15 text-white"
   return (
-    <div className="grid grid-cols-4 grid-rows-2 gap-2 h-full">
+    <div className="grid grid-cols-5 grid-rows-2 gap-2 h-full">
       <Pad label="Move left" onPress={onLeft} repeat className={`${base} row-span-2`}>
         <ArrowLeft className="w-7 h-7" />
       </Pad>
       <Pad label="Rotate piece" onPress={onRotate} className="bg-violet-600/80 border-violet-300/40 text-white">
         <RotateCw className="w-6 h-6" />
       </Pad>
+      <HoldPad onPress={onHold} piece={holdPiece} used={holdUsed} />
       <MicPad onStart={onMicStart} onStop={onMicStop} live={micLive} opening={micOpening} calling={micCalling} disabled={micDisabled} blocked={micBlocked} />
       <Pad label="Move right" onPress={onRight} repeat className={`${base} row-span-2`}>
         <ArrowRight className="w-7 h-7" />
@@ -109,7 +137,7 @@ export function TouchPad({
       <Pad label="Soft drop" onPress={onSoft} repeat className={base}>
         <ArrowDown className="w-6 h-6" />
       </Pad>
-      <Pad label="Hard drop" onPress={onHard} className="bg-gradient-to-b from-amber-400 to-orange-600 border-amber-200/60 text-slate-950 font-black">
+      <Pad label="Hard drop" onPress={onHard} className="col-span-2 bg-gradient-to-b from-amber-400 to-orange-600 border-amber-200/60 text-slate-950 font-black">
         <ChevronsDown className="w-7 h-7" />
       </Pad>
     </div>
