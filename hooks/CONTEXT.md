@@ -4,9 +4,10 @@ Stateful logic that screens use. Each hook belongs to one layer (see the layer t
 
 | Hook | Layer | Job |
 |---|---|---|
-| `use-game-state.ts` | Engine | Timers around the pure rules in `lib/engine/rules.ts`: gravity, hit-stop (`freeze`), Summon slow-down, Fever slow-mo and timer. Actions: move/rotate/drop, `completeTargetWord` (typed), `completeBySpeech`, `speechClose`. Takes `{ isPaused, pickWord }`; never imports the learner model |
+| `use-game-state.ts` | Engine | Timers around the pure rules in `lib/engine/rules.ts`: gravity, hit-stop (`freeze`), Summon slow-down, Fever slow-mo and timer. Actions: move/rotate/drop, `completeTargetWord` (typed), `completeBySpeech`, `speechClose`. Takes `{ isPaused, pickWord, tune }` (director knobs, injected); never imports the learner model |
 | `use-learner.ts` | Learner model | React surface over `lib/learner-store` + `lib/mastery`. All writes go through **one serial queue** and start from a fresh `store.load()` |
-| `use-learning-session.ts` | Bridge | `useAdaptiveWordPicker` (SM-2 choice for the engine) and `useLearningSession` (records shown per `wordSeq`, completed / missed from `history` — spoken = quality 5, fuse timeout = miss — and session start / end) |
+| `use-learning-session.ts` | Bridge | `useDirector` (the Layer 3 director: `pickWord`, `tune` knobs, reasons per word, drill pairs) and `useLearningSession` (shown per `wordSeq`; `resolved` with stakes and first-try, from `history`; `noteSpoken` with heard / latency / hints and drill results; `noteTypedError`; `session_summary` at game over / restart / quit) |
+| `use-progress.ts` | Bridge (screens) | Event log → `lib/progress.ts` view model; download / import / delete; dev-only "add to the learning run" |
 | `use-audio.ts` | Feedback | Synthesised SFX (WebAudio; no files), incl. crash / snare / gem / burst / redemption / heartbeat |
 | `use-game-session.ts` | Shell core | One session for both shells: picker → engine → learning bridge, music (autoplay, danger tension, ducking), announcer, 3-2-1-GO countdown, fx, typing, restart |
 | `use-announcer.ts` | Feedback | Plays pre-rendered clips: lines, words (normal / slow), Lumen's letters; prefers ElevenLabs `voice-el/` via its manifest, else Piper. Priority + interrupt; ducks music; `speaker` + `level()` (AnalyserNode) drive the cast's lip-flap |

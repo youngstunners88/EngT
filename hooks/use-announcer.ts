@@ -56,6 +56,23 @@ function loadElManifest() {
 }
 
 const lineUrl = (id: string) => EL?.lines[id] ?? `/audio/voice/${id}.mp3`
+/**
+ * Words without a rendered clip (a teacher's imported list, a word added before `npm run voice` ran) fall back to the
+ * browser's own speech, so the spell-out never goes silent. Ids → text, registered by whoever introduces the word.
+ */
+const WORD_TEXT = new Map<string, string>()
+export function registerWordText(id: string, text: string) {
+  WORD_TEXT.set(id, text)
+}
+function speakFallback(text: string, slow: boolean, done: () => void) {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return done()
+  const u = new SpeechSynthesisUtterance(text)
+  u.lang = "en-GB"
+  u.rate = slow ? 0.6 : 0.9
+  u.onend = u.onerror = () => done()
+  window.speechSynthesis.speak(u)
+}
+
 const wordUrl = (wordId: string, slow = false) => (slow ? EL?.slow[wordId] : EL?.words[wordId]) ?? `/audio/words/${wordId}${slow ? "-slow" : ""}.mp3`
 const letterUrl = (letter: string) => EL?.letters[letter.toLowerCase()] ?? `/audio/letters/${letter.toLowerCase()}.mp3`
 
@@ -182,10 +199,27 @@ export function useAnnouncer(onSpeakingChange?: (speaking: boolean) => void): An
             setTalking(false)
           }
         }
-        el.play().catch(() => {
-          currentRef.current = null
-          setTalking(false)
-        })
+        let handled = false
+        const failed = () => {
+          if (handled || currentRef.current?.el !== el) return
+          handled = true
+          const wordId = specs[i].url.match(/\/audio\/words\/([^/-]+)(-slow)?\.mp3$/)
+          const text = wordId ? WORD_TEXT.get(wordId[1]) : undefined
+          const finish = () => {
+            if (i + 1 < specs.length) playAt(i + 1)
+            else {
+              currentRef.current = null
+              setTalking(false)
+            }
+          }
+          if (text) speakFallback(text, !!wordId?.[2], finish)
+          else {
+            currentRef.current = null
+            setTalking(false)
+          }
+        }
+        el.onerror = failed
+        el.play().catch(failed)
       }
       playAt(0)
     },

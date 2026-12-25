@@ -1,0 +1,31 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; color: #fff; text-align: center; }
+    .star { position: absolute; width: 18px; height: 18px; border-radius: 50%; background: #fde68a; box-shadow: 0 0 28px 8px rgba(250, 204, 21, 0.55); }
+    #outro-next-k { position: absolute; top: 760px; left: 0; right: 0; font: 700 40px Nunito; color: #c4b5fd; text-transform: uppercase; letter-spacing: 0.16em; }
+    #outro-next { position: absolute; top: 830px; left: 140px; right: 140px; font: 900 68px/1.15 Nunito; color: #fde68a; }
+    #outro-bye { position: absolute; top: 1080px; left: 0; right: 0; font: 800 56px Nunito; }
+  </style>
+  <div id="root" data-composition-id="outro" data-width="1080" data-height="1920">
+    <div id="outro-s1" class="clip star" style="left:200px;top:420px" data-start="0" data-duration="4.5"></div>
+    <div id="outro-s2" class="clip star" style="left:420px;top:330px" data-start="0" data-duration="4.5"></div>
+    <div id="outro-s3" class="clip star" style="left:640px;top:450px" data-start="0" data-duration="4.5"></div>
+    <div id="outro-s4" class="clip star" style="left:860px;top:360px" data-start="0" data-duration="4.5"></div>
+    <div id="outro-s5" class="clip star" style="left:300px;top:1480px" data-start="0" data-duration="4.5"></div>
+    <div id="outro-s6" class="clip star" style="left:760px;top:1560px" data-start="0" data-duration="4.5"></div>
+    <div id="outro-next-k" class="clip" data-start="0.3" data-duration="4.2">Next up</div>
+    <div id="outro-next" class="clip" data-start="0.5" data-duration="4" data-var-text="next">courage · mystery · strength</div>
+    <div id="outro-bye" class="clip" data-start="1.4" data-duration="3.1">See you at the tower!</div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    ["#outro-s1", "#outro-s2", "#outro-s3", "#outro-s4", "#outro-s5", "#outro-s6"].forEach((id, i) => {
+      tl.fromTo(id, { opacity: 0, scale: 0.2 }, { opacity: 1, scale: 1, duration: 0.5, ease: "back.out(3)" }, 0.1 + i * 0.12);
+    });
+    tl.fromTo("#outro-next-k", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 0.3);
+    tl.fromTo("#outro-next", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 0.5);
+    tl.fromTo("#outro-bye", { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.6, ease: "back.out(2)" }, 1.4);
+    tl.to("#root > *", { opacity: 0, duration: 0.6 }, 3.9);
+    window.__timelines["outro"] = tl;
+  </script>
+</template>

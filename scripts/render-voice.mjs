@@ -29,6 +29,10 @@ if (!existsSync(model)) {
 const announcer = JSON.parse(readFileSync(join(root, "data/announcer.json"), "utf8"))
 const wordsSrc = readFileSync(join(root, "data/words.ts"), "utf8")
 const words = [...wordsSrc.matchAll(/id:\s*"([^"]+)",\s*word:\s*"([^"]+)"/g)].map((m) => ({ id: m[1], word: m[2] }))
+// Layer 3: minimal-pair drill words (ids >= 1000) and owner-approved generated words (ids >= 1100).
+const drillSrc = readFileSync(join(root, "data/drills.ts"), "utf8")
+words.push(...[...drillSrc.matchAll(/w\((\d+),\s*"([^"]+)"/g)].map((m) => ({ id: m[1], word: m[2] })))
+words.push(...JSON.parse(readFileSync(join(root, "data/words/approved.json"), "utf8")).words.map((w) => ({ id: w.id, word: w.word })))
 
 const voiceDir = join(root, "public/audio/voice")
 const wordDir = join(root, "public/audio/words")

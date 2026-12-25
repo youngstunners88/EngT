@@ -1,0 +1,45 @@
+<!doctype html>
+<html
+  data-composition-variables='[
+    {"id":"range","type":"string","label":"Week","default":"30 Nov – 6 Dec"},
+    {"id":"days","type":"string","label":"Days played","default":"5"},
+    {"id":"minutes","type":"string","label":"Minutes","default":"48"},
+    {"id":"ownedCount","type":"string","label":"Words owned this week","default":"6"},
+    {"id":"w1","type":"string","label":"Word 1","default":"ocean"},
+    {"id":"w2","type":"string","label":"Word 2","default":"garden"},
+    {"id":"w3","type":"string","label":"Word 3","default":"friend"},
+    {"id":"w4","type":"string","label":"Word 4","default":"music"},
+    {"id":"w5","type":"string","label":"Word 5","default":"travel"},
+    {"id":"w6","type":"string","label":"Word 6","default":"nature"},
+    {"id":"firstTry","type":"string","label":"First-try %","default":"78%"},
+    {"id":"trend","type":"string","label":"Trend line","default":"up from 64% last week"},
+    {"id":"habit","type":"string","label":"Sound habit","default":"th (think) sounding like s"},
+    {"id":"drill","type":"string","label":"Drill result","default":"9 of 12 drills right"},
+    {"id":"next","type":"string","label":"Next up","default":"courage · mystery · strength"}
+  ]'
+>
+  <head>
+    <meta charset="utf-8" />
+    <title>Your week in words</title>
+    <style>
+      html, body { margin: 0; background: #0b0a1f; }
+      #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: radial-gradient(120% 80% at 50% 0%, #2e1065 0%, #0b0a1f 60%); font-family: Nunito, sans-serif; }
+    </style>
+    <script src="assets/gsap.min.js"></script>
+  </head>
+  <body>
+    <!-- Your week in words: an EngT recap (E8). Each learner's numbers arrive as variables from scripts/recap.mjs. -->
+    <div id="root" data-composition-id="main" data-start="0" data-duration="20" data-width="1080" data-height="1920" data-fps="30">
+      <div id="intro" data-composition-id="intro" data-composition-src="compositions/intro.html" data-start="0" data-duration="4" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+      <div id="owned" data-composition-id="owned" data-composition-src="compositions/owned.html" data-start="4" data-duration="6" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+      <div id="sounds" data-composition-id="sounds" data-composition-src="compositions/sounds.html" data-start="10" data-duration="5.5" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+      <div id="outro" data-composition-id="outro" data-composition-src="compositions/outro.html" data-start="15.5" data-duration="4.5" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+      <audio id="music" class="clip" src="assets/music.mp3" data-start="0" data-duration="20" data-track-index="3" data-volume="0.55" data-fade-in="0.6" data-fade-out="1.8"></audio>
+      <audio id="chime" class="clip" src="assets/chime.mp3" data-start="4.6" data-duration="1.3" data-track-index="4" data-volume="0.9"></audio>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

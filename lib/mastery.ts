@@ -84,10 +84,11 @@ export function selectNextWord(
   difficulty: Difficulty,
   profile: LearnerProfile,
   recentlyShownIds: string[],
+  rand: () => number = Math.random,
+  now: number = Date.now(),
 ): WordData {
   const pool = WORD_LISTS[difficulty]
   const recent = new Set(recentlyShownIds)
-  const now = Date.now()
 
   const candidates = pool.filter((w) => !recent.has(w.id))
   const usable = candidates.length > 0 ? candidates : pool
@@ -125,7 +126,7 @@ export function selectNextWord(
   })
 
   const totalWeight = weighted.reduce((sum, x) => sum + x.weight, 0)
-  let r = Math.random() * totalWeight
+  let r = rand() * totalWeight
   for (const entry of weighted) {
     r -= entry.weight
     if (r <= 0) return entry.word

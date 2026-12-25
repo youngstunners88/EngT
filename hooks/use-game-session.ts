@@ -9,9 +9,9 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { useGameState } from "@/hooks/use-game-state"
 import { useAudio } from "@/hooks/use-audio"
 import { useBackgroundMusic } from "@/hooks/use-background-music"
-import { useAnnouncer } from "@/hooks/use-announcer"
+import { registerWordText, useAnnouncer } from "@/hooks/use-announcer"
 import { useCountdown, useGameFx } from "@/hooks/use-game-fx"
-import { useAdaptiveWordPicker, useLearningSession } from "@/hooks/use-learning-session"
+import { useDirector, useLearningSession } from "@/hooks/use-learning-session"
 import { useEncounter } from "@/hooks/use-encounter"
 import { type SpeechOutcome, useSpeechCheck } from "@/hooks/use-speech-check"
 import type { UseLearnerReturn } from "@/hooks/use-learner"
@@ -33,12 +33,22 @@ export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn
   const [tutorial, setTutorial] = useState<boolean>(() => !learner.profile?.flags?.tutorialDone)
   const countdown = useCountdown(runKey, announcer, tutorial)
 
-  const pickWord = useAdaptiveWordPicker(difficulty, learner)
-  const { gameState, actions } = useGameState(difficulty, { isPaused: isPaused || countdown.active, pickWord })
-  const session = useLearningSession(difficulty, gameState, learner)
+  // Teacher-list words have no rendered clip: the announcer falls back to browser speech for them.
+  for (const w of learner.profile?.customWords ?? []) registerWordText(w.id, w.word)
+  const director = useDirector(difficulty, learner)
+  const { gameState, actions } = useGameState(difficulty, { isPaused: isPaused || countdown.active, pickWord: director.pickWord, tune: director.tune })
+  const session = useLearningSession(difficulty, gameState, learner, director, {
+    // The coach arm this session was briefed with (E5 A/B), so outcomes can be compared per prompt version.
+    promptVersion: learner.profile?.lastBriefing?.promptVersion,
+  })
+  /** Why this word is on screen, and the drill pair when it is a minimal-pair drill (debug overlay + banner). */
+  const about = director.about(gameState.targetWord.id)
   const audio = useAudio()
   const fx = useGameFx(gameState, { audio, audioEnabled, isPaused, announcer })
-  const { encounter, react } = useEncounter(gameState, { announcer, audio, audioEnabled, hold: countdown.active || tutorial })
+  const { encounter, react } = useEncounter(gameState, {
+    announcer, audio, audioEnabled, hold: countdown.active || tutorial,
+    hints: director.style.hints, drillFoil: about?.drill?.foil, onReplay: session.noteHint,
+  })
 
   // ── A game nobody is looking at must go silent ──
   // Hiding the tab (switching tabs, minimising, a hidden preview pane) pauses the game, and music + voice follow
@@ -70,16 +80,51 @@ export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn
     }
   }, [isPaused, gameState.gameOver, musicPlaying, pauseMusic, playMusic, announcer])
 
+  // ── Layer 3 moments: a word becomes owned (mastery crosses 4) → gold word + chime; a drill starts → listen ding ──
+  const [mastered, setMastered] = useState<{ key: number; word: string } | null>(null)
+  const masteryRef = useRef<Record<string, number> | null>(null)
+  const sfxRef = useRef<Record<string, HTMLAudioElement>>({})
+  const playSfx = useCallback(
+    (name: "mastery-chime" | "drill-ding" | "page-turn", volume = 0.7) => {
+      if (!audioEnabled || typeof Audio === "undefined") return
+      const el = (sfxRef.current[name] ??= new Audio(`/audio/sfx/${name}.mp3`))
+      el.volume = volume
+      el.currentTime = 0
+      void el.play().catch(() => undefined)
+    },
+    [audioEnabled],
+  )
+  useEffect(() => {
+    const stats = learner.profile?.wordStats
+    if (!stats) return
+    const now: Record<string, number> = Object.fromEntries(Object.values(stats).map((s) => [s.wordId, s.mastery]))
+    const prevM = masteryRef.current
+    masteryRef.current = now
+    if (!prevM) return
+    const fresh = Object.values(stats).find((s) => s.mastery >= 4 && (prevM[s.wordId] ?? 0) < 4)
+    if (fresh) {
+      setMastered({ key: Date.now(), word: fresh.word })
+      playSfx("mastery-chime")
+    }
+  }, [learner.profile?.wordStats, playSfx])
+  const drillSeqRef = useRef(0)
+  useEffect(() => {
+    if (about?.drill && gameState.wordSeq !== drillSeqRef.current && !gameState.gameOver) {
+      drillSeqRef.current = gameState.wordSeq
+      playSfx("drill-ding", 0.5)
+    }
+  }, [about?.drill, gameState.wordSeq, gameState.gameOver, playSfx])
+
   // ── Say it! ──
   const onSpeech = useCallback(
     (r: SpeechOutcome) => {
       react(r)
-      void learner.recordSpoken(gameState.targetWord, r.verdict, encounter.attempts + 1, r.engine)
+      session.noteSpoken(gameState.targetWord, r, encounter.attempts + 1)
       if (r.verdict === "correct") actions.completeBySpeech("correct", { loud: r.loud })
       else if (r.verdict === "spelled") actions.completeBySpeech("spelled", { loud: r.loud })
       else if (r.verdict === "close") actions.speechClose()
     },
-    [react, learner, gameState.targetWord, encounter.attempts, actions],
+    [react, session, gameState.targetWord, encounter.attempts, actions],
   )
   const speech = useSpeechCheck(gameState.targetWord.word, onSpeech)
   const canSpeak = !gameState.gameOver && !isPaused && !countdown.active && !tutorial
@@ -103,7 +148,7 @@ export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn
   /** A "Say them again" attempt from the Word Book summary. */
   const reviewSpoken = useCallback(
     (word: WordData, r: SpeechOutcome, attempts: number) => {
-      void learner.recordSpoken(word, r.verdict, attempts, r.engine)
+      void learner.recordSpoken(word, r.verdict, attempts, r.engine, { heard: r.heard || undefined, loud: r.loud })
       if (r.verdict === "correct" || r.verdict === "spelled") void learner.recordWordCompleted(word, difficulty, 0, 5)
     },
     [learner, difficulty],
@@ -147,11 +192,12 @@ export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn
           actions.completeTargetWord()
         } else setTypedWord(next)
       } else {
+        session.noteTypedError(gameState.targetWord, typedWord.length, raw.toLowerCase())
         setTypedWord("")
         if (audioEnabled) audio.playPieceRotate()
       }
     },
-    [gameState.gameOver, gameState.targetWord.word, isPaused, countdown.active, typedWord, actions, audioEnabled, audio],
+    [gameState.gameOver, gameState.targetWord, isPaused, countdown.active, typedWord, actions, audioEnabled, audio, session],
   )
 
   const restart = useCallback(() => {
@@ -163,7 +209,7 @@ export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn
   }, [session, actions])
 
   const backToMenu = useCallback(() => {
-    session.endSession()
+    session.endSession("quit")
     music.pause()
     onBackToMenu()
   }, [session, music, onBackToMenu])
@@ -181,7 +227,10 @@ export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn
     pause: useCallback(() => setIsPaused((p) => !p), []),
   }
 
-  const sayTargetWord = useCallback(() => announcer.sayWord(gameState.targetWord.id, 9), [announcer, gameState.targetWord.id])
+  const sayTargetWord = useCallback(() => {
+    session.noteHint()
+    announcer.sayWord(gameState.targetWord.id, 9)
+  }, [announcer, gameState.targetWord.id, session])
 
   return {
     gameState,
@@ -210,6 +259,9 @@ export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn
     finishTutorial,
     reviewSpoken,
     replayTutorial: useCallback(() => setTutorial(true), []),
+    director,
+    about,
+    mastered,
   }
 }
 

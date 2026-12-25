@@ -48,7 +48,18 @@ export interface Deps {
   pickWord: (exclude: WordData[]) => WordData
   rand?: () => number
   now?: () => number
+  /**
+   * Director knobs (lib/adaptation.ts), injected by the bridge. The engine never knows why they are set.
+   * fuseDelta: pieces added to each fuse; snareMult: scales the snare chance. Absent = neutral.
+   */
+  tune?: () => { fuseDelta: number; snareMult: number }
 }
+
+/** Fuse for a new encounter, with the director's offset (never below 3 pieces). */
+export function fuseTotal(level: number, boss: boolean, deps: Deps): number {
+  return Math.max(3, fuseFor(level, boss) + (deps.tune?.().fuseDelta ?? 0))
+}
+const snareMultOf = (deps: Deps) => deps.tune?.().snareMult ?? 1
 
 const EVENT_BUFFER = 16
 
@@ -92,7 +103,7 @@ export function dealFromBag(bag: number[], rand: () => number): { index: number;
   return { index: next[0], bag: next.slice(1) }
 }
 
-export function createPiece(index: number, targetWord: string, level: number, boss: boolean, rand: () => number): Piece {
+export function createPiece(index: number, targetWord: string, level: number, boss: boolean, rand: () => number, snareMult = 1): Piece {
   const t = TETRIS_PIECES[index]
   const size = t.shape === "I" ? 4 : t.shape === "O" ? 2 : 3
   return decoratePiece(
@@ -106,7 +117,7 @@ export function createPiece(index: number, targetWord: string, level: number, bo
     },
     level,
     rand,
-    boss ? 2 : 1,
+    (boss ? 2 : 1) * snareMult,
   )
 }
 
@@ -145,7 +156,7 @@ export function initialState(deps: Deps): GameState {
   const rand = deps.rand ?? Math.random
   const target = deps.pickWord([])
   const dealt = dealFromBag([], rand)
-  const total = fuseFor(1, false)
+  const total = fuseTotal(1, false, deps)
   return {
     board: emptyBoard(),
     currentPiece: null,
@@ -187,7 +198,7 @@ export function spawn(s: GameState, deps: Deps): GameState {
   const rand = deps.rand ?? Math.random
   const piece = s.nextPiece
   const dealt = dealFromBag(s.bag, rand)
-  const next = createPiece(dealt.index, s.targetWord.word, s.level, s.boss !== null, rand)
+  const next = createPiece(dealt.index, s.targetWord.word, s.level, s.boss !== null, rand, snareMultOf(deps))
   const blocked = !fits(piece, piece.row, piece.col, s.board)
   return { ...s, currentPiece: blocked ? null : piece, nextPiece: next, bag: dealt.bag, gameOver: blocked, endReason: blocked ? "buried" : s.endReason }
 }
@@ -212,7 +223,7 @@ function nextEncounter(s: GameState, deps: Deps, learned: WordData[], level: num
   } else {
     target = deps.pickWord(learned)
   }
-  const total = fuseFor(level, boss !== null)
+  const total = fuseTotal(level, boss !== null, deps)
   events.push({ type: "word-summoned", intensity: boss ? 1 : 0.5, word: target.word, wordId: target.id })
   return { patch: { targetWord: target, wordSeq: s.wordSeq + 1, fuse: { left: total, total }, boss, comeback }, events }
 }

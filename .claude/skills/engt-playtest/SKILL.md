@@ -43,10 +43,13 @@ node --experimental-strip-types --no-warnings <scratchpad>/hz.test.ts
 The owner found several EngT games playing music in the background on 2026-12-05 because test tabs and dev servers were
 left running. Before you end ANY turn in which you opened the game:
 
-1. `tabs_context`, then `tabs_close` every tab you opened (closing the last one closes the pane).
-2. `preview_list`, then `preview_stop` every server you started. Never leave `next dev` running "for the owner"; if they
-   want to play, they ask, and you tell them the URL and that it's running.
-3. Confirm: `ps -eo pid,args | grep -E "next dev|next-server" | grep -v grep` prints nothing you started, and
+1. `tabs_context`, then `tabs_close` every tab you opened (closing the last one closes the pane). Music comes from open
+   game tabs, so no game tab may stay open.
+2. **Always present the playtest link** (owner, 2026-12-07): leave exactly **one** dev server running (`engt-dev`, :3123)
+   and end the report with the clickable URL, e.g. `http://localhost:3123/` (add `?director` for the reasons overlay,
+   `/progress` for the Progress screen), saying plainly that the server is running and how to stop it. Stop every other
+   server you started (`preview_list` → `preview_stop`).
+3. Confirm: `ps -eo pid,args | grep -E "next dev|next-server" | grep -v grep` shows only that one server, and
    `wpctl status` shows no un-paused EngT/Chromium stream.
 4. One dev server at a time. Reuse the running one (`preview_start` reuses by name) instead of starting another port.
 5. When handing work to another session, tell it to do the same.

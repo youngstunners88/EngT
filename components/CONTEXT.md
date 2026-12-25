@@ -20,6 +20,8 @@ Screens and presentational pieces. Components **compose hooks and render**; rule
 | `tutorial.tsx` | First-run, voiced, skippable (flag `tutorialDone` in the learner store) |
 | `run-summary.tsx` | End-of-run Word Book + "Say them again" review round |
 | `particle-effects.tsx`, `evolving-background.tsx` | Visual feedback only |
+| `progress/` | `/progress` (Layer 3): `progress-screen.tsx` (desktop grid / phone tabs), `constellation.tsx`, `sound-radar.tsx`, `growth-chart.tsx`, `teacher-panel.tsx` (weekly report, word-list import, data controls) |
+| `director-overlay.tsx` | Debug overlay (`?director`): why this word, knob changes, live knobs. Both shells |
 | `ui/` | shadcn-generated primitives — don't hand-edit |
 
 Rules
