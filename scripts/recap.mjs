@@ -23,7 +23,7 @@ if (!file) {
   process.exit(1)
 }
 const data = JSON.parse(readFileSync(file, "utf8"))
-if (data?.kind !== "engt-learner-export") throw new Error("Not a Word Tower export")
+if (data?.kind !== "engt-learner-export") throw new Error("Not an English Blox export")
 const profile = migrateProfile(data.profile)
 const events = data.events?.length ? data.events : profile.recentEvents
 const now = Math.max(...events.map((e) => e.at), Date.now() - 1)

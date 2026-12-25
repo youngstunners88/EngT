@@ -3,7 +3,7 @@
  * No React, no timers, no randomness except where a `rand` function is passed in (so tests can seed it).
  * Layer 2 (engine). Never imports the learner model.
  */
-import type { BoardCell, Piece } from "@/types/game"
+import type { BoardCell, Piece, WordDirection } from "@/types/game"
 
 export type Board = (BoardCell | null)[][]
 export interface Pos {
@@ -30,32 +30,78 @@ export function isDanger(board: Board): boolean {
   return stackHeight(board) >= DANGER_HEIGHT
 }
 
-/**
- * Word Burst detection: the target spelled in a straight line, left→right in a row or top→bottom in a column.
- * Returns the first match's cells, or null. Reading order only: no diagonals, no backwards.
- */
-export function findWordOnBoard(board: Board, target: string): Pos[] | null {
+/** The 8 reading directions, as [rowStep, colStep]. */
+export const DIRECTIONS: Record<WordDirection, [number, number]> = {
+  right: [0, 1],
+  down: [1, 0],
+  left: [0, -1],
+  up: [-1, 0],
+  "down-right": [1, 1],
+  "up-left": [-1, -1],
+  "down-left": [1, -1],
+  "up-right": [-1, 1],
+}
+/** Preference order: normal reading first, then reversed, then diagonals. */
+export const DIRECTION_ORDER: WordDirection[] = ["right", "down", "left", "up", "down-right", "down-left", "up-right", "up-left"]
+const KIND: Record<WordDirection, 0 | 1 | 2> = { right: 0, down: 0, left: 1, up: 1, "down-right": 2, "down-left": 2, "up-right": 2, "up-left": 2 }
+
+/** Is this a reversed or diagonal find (the "Sharp Eyes" bonus)? */
+export const isSharpEyes = (d: WordDirection) => KIND[d] > 0
+
+export interface WordMatch {
+  /** Cells in spelling order (first letter first). */
+  cells: Pos[]
+  direction: WordDirection
+}
+
+/** Every straight-line spelling of `target` on the board, in any of the 8 directions. No wrap-around. */
+export function findAllWordMatches(board: Board, target: string): WordMatch[] {
   const word = target.toUpperCase()
   const n = word.length
-  if (n === 0) return null
+  if (n === 0) return []
+  const rows = board.length
+  const cols = board[0]?.length ?? 0
   const at = (r: number, c: number) => board[r]?.[c]?.letter?.toUpperCase()
+  const out: WordMatch[] = []
+  for (const direction of DIRECTION_ORDER) {
+    const [dr, dc] = DIRECTIONS[direction]
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const endR = row + dr * (n - 1)
+        const endC = col + dc * (n - 1)
+        if (endR < 0 || endR >= rows || endC < 0 || endC >= cols) continue
+        let ok = true
+        for (let i = 0; i < n && ok; i++) ok = at(row + dr * i, col + dc * i) === word[i]
+        if (ok) out.push({ direction, cells: Array.from({ length: n }, (_, i) => ({ row: row + dr * i, col: col + dc * i })) })
+      }
+    }
+  }
+  return out
+}
 
-  // Prefer matches nearest the bottom: they relieve the most pressure.
-  for (let row = ROWS - 1; row >= 0; row--) {
-    for (let col = 0; col + n <= COLS; col++) {
-      let ok = true
-      for (let i = 0; i < n && ok; i++) ok = at(row, col + i) === word[i]
-      if (ok) return Array.from({ length: n }, (_, i) => ({ row, col: col + i }))
-    }
-  }
-  for (let col = 0; col < COLS; col++) {
-    for (let row = ROWS - n; row >= 0; row--) {
-      let ok = true
-      for (let i = 0; i < n && ok; i++) ok = at(row + i, col) === word[i]
-      if (ok) return Array.from({ length: n }, (_, i) => ({ row: row + i, col }))
-    }
-  }
-  return null
+/**
+ * Word Burst detection, in all 8 directions. Preference: normal reading (left→right, top→bottom) over reversed over
+ * diagonal; within the same kind, the match nearest the bottom (it relieves the most pressure), then direction order,
+ * then leftmost. A palindrome's reversed reading is the same cells, so it is found once.
+ */
+export function findWordMatch(board: Board, target: string): WordMatch | null {
+  const all = findAllWordMatches(board, target)
+  if (all.length === 0) return null
+  const lowest = (m: WordMatch) => Math.max(...m.cells.map((c) => c.row))
+  const leftmost = (m: WordMatch) => Math.min(...m.cells.map((c) => c.col))
+  all.sort(
+    (a, b) =>
+      KIND[a.direction] - KIND[b.direction] ||
+      lowest(b) - lowest(a) ||
+      DIRECTION_ORDER.indexOf(a.direction) - DIRECTION_ORDER.indexOf(b.direction) ||
+      leftmost(a) - leftmost(b),
+  )
+  return all[0]
+}
+
+/** The cells of the preferred match (see `findWordMatch`), or null. */
+export function findWordOnBoard(board: Board, target: string): Pos[] | null {
+  return findWordMatch(board, target)?.cells ?? null
 }
 
 /**

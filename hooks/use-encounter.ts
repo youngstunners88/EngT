@@ -111,6 +111,7 @@ export function useEncounter(gameState: GameState, { announcer, audio, audioEnab
         else if (r.verdict === "close") coach = `I heard “${r.heard}”. Again, slowly: ${word.word.toUpperCase()}`
         else if (r.verdict === "wrong" && r.heard) coach = `I heard “${r.heard}”. Listen: ${word.word.toUpperCase()}`
         else if (r.verdict === "wrong" && r.engine === "unavailable") coach = "No speech engine here: type it or spell it on the board."
+        else if (r.verdict === "wrong" && r.engine === "loading") coach = "Voice is still getting ready (one-time download). Type it for now!"
         else if (r.verdict === "wrong") coach = "I didn't catch that. Louder!"
         return { ...e, attempts, coach, phase: "say" }
       })
@@ -118,7 +119,7 @@ export function useEncounter(gameState: GameState, { announcer, audio, audioEnab
         a.say("again-slow", { priority: 9, thenWordId: word.id, slowWord: true })
         replayed?.()
       } else if (r.verdict === "wrong" && r.heard) a.say("wrong-1", { priority: 8, thenWordId: word.id })
-      else if (r.verdict === "wrong" && r.engine !== "unavailable") a.say("louder", { priority: 8 })
+      else if (r.verdict === "wrong" && r.engine !== "unavailable" && r.engine !== "loading") a.say("louder", { priority: 8 })
     },
     [word.id, word.word],
   )

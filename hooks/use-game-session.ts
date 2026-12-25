@@ -5,6 +5,7 @@
  * Wires: SM-2 word picker → engine → learning bridge, plus sound, music, the announcer voice,
  * the 3-2-1-GO countdown, the living-board fx and word typing. Shells keep only layout and input.
  */
+import { asset } from "@/lib/static-build"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useGameState } from "@/hooks/use-game-state"
 import { useAudio } from "@/hooks/use-audio"
@@ -87,7 +88,7 @@ export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn
   const playSfx = useCallback(
     (name: "mastery-chime" | "drill-ding" | "page-turn", volume = 0.7) => {
       if (!audioEnabled || typeof Audio === "undefined") return
-      const el = (sfxRef.current[name] ??= new Audio(`/audio/sfx/${name}.mp3`))
+      const el = (sfxRef.current[name] ??= new Audio(asset(`/audio/sfx/${name}.mp3`)))
       el.volume = volume
       el.currentTime = 0
       void el.play().catch(() => undefined)
@@ -107,6 +108,24 @@ export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn
       playSfx("mastery-chime")
     }
   }, [learner.profile?.wordStats, playSfx])
+  // A director challenge ("find a 4-letter word in any direction") is met by a long-enough new bonus word.
+  const [challengeDone, setChallengeDone] = useState<{ key: number; word: string } | null>(null)
+  const bonusSeenRef = useRef(0)
+  const { challenge, completeChallenge } = director
+  useEffect(() => {
+    const fresh = gameState.bonusFinds.slice(bonusSeenRef.current)
+    bonusSeenRef.current = gameState.bonusFinds.length
+    if (!challenge) return
+    const hit = fresh.find((f) => !f.repeat && f.word.length >= challenge.minLen)
+    if (hit) {
+      completeChallenge()
+      setChallengeDone({ key: Date.now(), word: hit.word })
+      playSfx("mastery-chime", 0.6)
+    }
+  }, [gameState.bonusFinds, challenge, completeChallenge, playSfx])
+  useEffect(() => {
+    if (gameState.bonusFinds.length === 0) bonusSeenRef.current = 0 // new run
+  }, [gameState.bonusFinds.length])
   const drillSeqRef = useRef(0)
   useEffect(() => {
     if (about?.drill && gameState.wordSeq !== drillSeqRef.current && !gameState.gameOver) {
@@ -127,13 +146,27 @@ export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn
     [react, session, gameState.targetWord, encounter.attempts, actions],
   )
   const speech = useSpeechCheck(gameState.targetWord.word, onSpeech)
-  const canSpeak = !gameState.gameOver && !isPaused && !countdown.active && !tutorial
+  const canSpeak = !gameState.gameOver && !isPaused && !countdown.active && !tutorial && speech.permission !== "unsupported"
+  /** Why the mic button is disabled right now (shown on the button; a disabled control must say why). */
+  const speakBlocked: string | null = gameState.gameOver
+    ? "Game over"
+    : tutorial
+      ? "After the tutorial"
+      : countdown.active
+        ? "Wait for GO"
+        : isPaused
+          ? "Paused"
+          : speech.permission === "unsupported"
+            ? "No voice here: type it"
+            : null
+  // Tap = listen until you stop talking; hold = until you let go (lib/talk-gesture.ts). Enter works the same way.
+  const { press: speechPress, release: speechRelease } = speech
   const talkStart = useCallback(() => {
     if (!canSpeak) return
     announcer.hush()
-    void speech.start()
-  }, [canSpeak, announcer, speech])
-  const talkStop = useCallback(() => speech.stop(), [speech])
+    speechPress()
+  }, [canSpeak, announcer, speechPress])
+  const talkStop = useCallback(() => speechRelease(), [speechRelease])
 
   // Dev / playtest hook: window.__engtSay("fish") pretends the mic heard it.
   useEffect(() => {
@@ -159,9 +192,26 @@ export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn
     void learner.setFlag("tutorialDone", true)
   }, [learner])
 
-  // Music tension follows the danger line.
+  // Music follows the moment: Fever and boss floors have their own tracks; "Breathe" is the relief track for sound
+  // drills and for ~25 s after Courage is lost (a drill should feel like a gift; a loss gets a breather).
   const { setTense, setMode } = music
-  useEffect(() => setMode(gameState.gameOver ? "normal" : gameState.fever ? "fever" : gameState.boss ? "boss" : "normal"), [gameState.fever, gameState.boss, gameState.gameOver, setMode])
+  const [calmUntil, setCalmUntil] = useState(0)
+  const courageRef = useRef(gameState.courage)
+  useEffect(() => {
+    if (gameState.courage < courageRef.current && !gameState.gameOver) {
+      const until = Date.now() + 25_000
+      setCalmUntil(until)
+      const t = setTimeout(() => setCalmUntil((u) => (u === until ? 0 : u)), 25_000)
+      courageRef.current = gameState.courage
+      return () => clearTimeout(t)
+    }
+    courageRef.current = gameState.courage
+  }, [gameState.courage, gameState.gameOver])
+  const drilling = !!about?.drill
+  useEffect(
+    () => setMode(gameState.gameOver ? "normal" : gameState.fever ? "fever" : gameState.boss ? "boss" : drilling || calmUntil > 0 ? "calm" : "normal"),
+    [gameState.fever, gameState.boss, gameState.gameOver, drilling, calmUntil, setMode],
+  )
   useEffect(() => setTense((gameState.danger || gameState.fever || gameState.boss !== null) && !gameState.gameOver), [gameState.danger, gameState.fever, gameState.boss, gameState.gameOver, setTense])
 
   // Particles for the big moments.
@@ -252,6 +302,7 @@ export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn
     encounter,
     speech,
     canSpeak,
+    speakBlocked,
     talkStart,
     talkStop,
     audio,
@@ -262,6 +313,7 @@ export function useGameSession(difficulty: Difficulty, learner: UseLearnerReturn
     director,
     about,
     mastered,
+    challengeDone,
   }
 }
 

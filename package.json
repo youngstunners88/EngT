@@ -16,7 +16,10 @@
     "art:words": "node scripts/art/word-cards.mjs",
     "words:propose": "node --import ./scripts/lib/ts-alias.mjs scripts/propose-words.mjs",
     "words:approve": "node scripts/approve-words.mjs",
-    "recap": "node --import ./scripts/lib/ts-alias.mjs scripts/recap.mjs"
+    "recap": "node --import ./scripts/lib/ts-alias.mjs scripts/recap.mjs",
+    "speech-model": "node scripts/fetch-speech-model.mjs",
+    "bonus-words": "node --no-warnings scripts/build-bonus-words.mjs",
+    "build:itch": "node scripts/build-itch.mjs"
   },
   "dependencies": {
     "@ai-sdk/react": "^3.0.170",
@@ -73,6 +76,7 @@
     "tailwind-merge": "^2.5.5",
     "tailwindcss-animate": "^1.0.7",
     "vaul": "^0.9.6",
+    "vosk-browser": "^0.0.8",
     "zod": "^3.24.1"
   },
   "devDependencies": {

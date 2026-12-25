@@ -1,6 +1,6 @@
-# English Learning Tetris
+# English Blox — Speak to Survive
 
-> **AI-Powered Language Learning Through Gameplay** — Learn vocabulary while playing Tetris. Words fall like blocks; type them before they stack up.
+> **AI-Powered Language Learning Through Gameplay** — Learn vocabulary while playing a falling-block word game. Words fall like blocks; type them before they stack up.
 
 [![React](https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black)](https://reactjs.org)
 [![Next.js](https://img.shields.io/badge/Next.js-000000?logo=next.js)](https://nextjs.org)
@@ -33,7 +33,7 @@ This app implements the **Claude Code workspace pattern**:
 ## Features
 
 ### Core Gameplay
-- 🎮 Classic Tetris mechanics with a twist — words instead of blocks
+- 🎮 Classic falling-block mechanics with a twist — words instead of blocks
 - ⌨️ Type the falling word to "clear" it before it stacks
 - 📈 Three difficulty levels: Easy, Medium, Hard
 - 🎯 Increasing speed as you progress
@@ -98,7 +98,7 @@ The AI coach analyzes your learning history and generates a personalized briefin
 - **Strategy Tips**: Based on your completion patterns
 
 ### 3. Play & Learn
-- Words fall like Tetris pieces
+- Words fall like blocks
 - Type the word correctly to clear it
 - Speed increases as you progress
 - Difficulty adapts based on your mastery

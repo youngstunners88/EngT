@@ -49,6 +49,8 @@ export interface RadarPoint {
 export interface ProgressView {
   stars: Star[]
   ownedCount: number
+  /** Distinct bonus words found (real words the player built on their own), newest first, up to 12. */
+  bonus: { count: number; recent: string[] }
   radar: RadarPoint[]
   /** Cumulative words owned (solved first try at least twice) by day. */
   timeline: { day: string; owned: number; firstTry: number | null }[]
@@ -155,6 +157,7 @@ export function computeProgress(profile: LearnerProfile, events: LearnerEvent[],
   return {
     stars,
     ownedCount: stars.filter((s) => s.owned).length,
+    bonus: bonusSummary(events),
     radar,
     timeline,
     streak: { current, best },
@@ -226,4 +229,17 @@ export function weekReport(profile: LearnerProfile, events: LearnerEvent[], now 
     weakLetters: sig.weakLetters.slice(0, 3).map((l) => l.letter),
     drills: Object.entries(model.drills).map(([pattern, d]) => ({ pattern, label: describePattern(pattern), ...d })),
   }
+}
+
+/** Discovered vocabulary: distinct bonus words found, newest first. */
+export function bonusSummary(events: LearnerEvent[]): { count: number; recent: string[] } {
+  const seen = new Set<string>()
+  const recent: string[] = []
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i]
+    if (e.type !== "bonus_word" || seen.has(e.word)) continue
+    seen.add(e.word)
+    if (recent.length < 12) recent.push(e.word)
+  }
+  return { count: seen.size, recent }
 }

@@ -45,7 +45,7 @@ export function useProgress(learner: UseLearnerReturn) {
 
   const importFile = useCallback(
     async (file: File) => {
-      if (file.size > 10_000_000) throw new Error("That file is too big to be a Word Tower export.")
+      if (file.size > 10_000_000) throw new Error("That file is too big to be an English Blox export.")
       const data = JSON.parse(await file.text()) as LearnerExport
       await learner.importData(data)
     },

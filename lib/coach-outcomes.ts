@@ -6,7 +6,7 @@
 import type { BriefingRecord, LearnerEvent } from "@/types/learner"
 
 /** Prompt versions in the A/B test. Promotion of a winner is the owner's decision (see the learning-run report). */
-export const PROMPT_ARMS = ["v1", "v2"] as const
+export const PROMPT_ARMS = ["v1", "v2", "v3"] as const
 export type PromptArm = (typeof PROMPT_ARMS)[number]
 
 /** Stable per learner and session: the same session always gets the same arm (FNV-1a hash). */

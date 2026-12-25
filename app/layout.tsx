@@ -5,7 +5,7 @@ import { Analytics } from '@vercel/analytics/next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'EngT — Letter Tetris',
+  title: 'English Blox — Speak to Survive',
   description: 'Learn English vocabulary by spelling words with falling letter blocks. An adaptive coach brings back the words you miss.',
   icons: {
     icon: [
@@ -43,7 +43,8 @@ export default function RootLayout({
       </head>
       <body>
         {children}
-        {process.env.NODE_ENV === 'production' && <Analytics />}
+        {/* No analytics in the static (itch) build: the page promises no tracking (children). */}
+        {process.env.NODE_ENV === 'production' && process.env.NEXT_PUBLIC_STATIC !== '1' && <Analytics />}
       </body>
     </html>
   )

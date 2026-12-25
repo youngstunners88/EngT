@@ -76,6 +76,10 @@ export type LearnerEvent =
       attemptIndex?: number
       /** v3 · replays heard before this attempt (listen / slow) → hint dependency → hint generosity. */
       hintsBefore?: number
+      /** v3.1 · "tap" or "hold" → which press style players use → the mic button's default hint. */
+      mode?: "tap" | "hold"
+      /** v3.1 · browser family only (chrome / safari-ios / firefox …, no version) → engine success per browser → default engine order. */
+      browser?: string
     }
   /** v3 · a wrong letter while typing → letter weakness map → which spelling drills / words to schedule. */
   | { type: "typed_error"; at: number; wordId: string; word: string; position: number; expected: string; got: string }
@@ -94,6 +98,9 @@ export type LearnerEvent =
       danger: boolean
       fever: boolean
       boss: boolean
+      /** v3.1 · Word Burst only: which way it read (right/down/left/up/diagonals) → which directions each player sees →
+       *  a "look diagonally" coach tip or a seeded diagonal for players who never find one. */
+      direction?: import("@/types/game").WordDirection
     }
   /** v3 · one per run → frustration risk (quits, short runs) and engagement trend. */
   | {
@@ -108,6 +115,15 @@ export type LearnerEvent =
       avgLatencyMs: number
       promptVersion?: string
     }
+  /**
+   * v3.1 · a bonus word the player built on their own (not the target, first find this run; blocklist-filtered, so a
+   * blocked word never reaches here). Discovered vocabulary, data that exists nowhere else:
+   *   word → which words the coach may praise ("you found TIN by yourself") and word-list proposals (learning run);
+   *   length → whether the dictionary is too easy / the director's "find a 4-letter word" challenge;
+   *   direction → which directions the player reads (coach tip, seeded diagonal);
+   *   level → bonus words per floor (letter supply tuning). Never changes SM-2 or Elo for list words.
+   */
+  | { type: "bonus_word"; at: number; word: string; length: number; direction: import("@/types/game").WordDirection; level: number }
   /** v3 · a minimal-pair drill ("think / sink") → whether the phoneme confusion is shrinking. */
   | { type: "drill"; at: number; pattern: string; target: string; foil: string; verdict: "correct" | "close" | "wrong"; heard?: string }
   /** v3 · measured effect of a coach briefing on its focus words → which prompt version / hooks work (E5, E7). */

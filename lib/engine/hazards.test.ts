@@ -9,12 +9,13 @@ const put = (b: Board, r: number, c: number, letter: string, kind?: "gem" | "sna
 }
 
 describe("hazards", () => {
-  it("finds a word left→right, never backwards", () => {
+  it("finds a word left→right (and, since 2026-12-09, backwards too: see hazards.directions.test.ts)", () => {
     const b = empty()
     "CAT".split("").forEach((l, i) => put(b, 19, 2 + i, l))
     put(b, 18, 3, "Z")
     expect(H.findWordOnBoard(b, "cat")).toEqual([{ row: 19, col: 2 }, { row: 19, col: 3 }, { row: 19, col: 4 }])
-    expect(H.findWordOnBoard(b, "tac")).toBeNull()
+    // Was `toBeNull()` (reading order only). The owner asked for all 8 directions: TAC now reads right→left.
+    expect(H.findWordOnBoard(b, "tac")).toEqual([{ row: 19, col: 4 }, { row: 19, col: 3 }, { row: 19, col: 2 }])
     const after = H.removeCellsWithGravity(b, H.findWordOnBoard(b, "cat")!)
     expect(after[19][3]?.letter).toBe("Z")
     expect(after[18][3]).toBeNull()

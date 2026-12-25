@@ -254,6 +254,49 @@ function armsChart() {
   return svg(W, H, b)
 }
 
+// ── Discovered vocabulary (bonus words players built on their own) ──────
+const bonusRows = ev("bonus_word")
+const bonusWords = new Map() // word → { finds, learners:Set }
+for (const { learner, event: e } of bonusRows) {
+  const b = bonusWords.get(e.word) ?? { finds: 0, learners: new Set(), length: e.length }
+  b.finds++
+  b.learners.add(learner)
+  bonusWords.set(e.word, b)
+}
+const known = new Set([...CATALOG.values()].map((w) => w.word.toLowerCase()))
+const bonusTop = [...bonusWords.entries()].sort((a, b) => b[1].learners.size - a[1].learners.size || b[1].finds - a[1].finds)
+/** Candidates for the word list: found by several players, 4+ letters, not already a game word. */
+const bonusCandidates = bonusTop.filter(([w, b]) => b.learners.size >= Math.min(3, Math.max(1, learners.size)) && w.length >= 4 && !known.has(w)).slice(0, 20)
+
+// ── Directions (Word Burst + bonus words) ─────────────────────────────────
+const DIRS = ["right", "down", "left", "up", "down-right", "down-left", "up-right", "up-left"]
+const kindOf = (d) => (d === "right" || d === "down" ? "normal" : d === "left" || d === "up" ? "reversed" : "diagonal")
+const dirCount = Object.fromEntries(DIRS.map((d) => [d, 0]))
+const kindByLearner = new Map()
+for (const { learner, event: e } of [...resolved.filter((r) => r.event.how === "board" && r.event.direction), ...bonusRows]) {
+  if (!e.direction || !(e.direction in dirCount)) continue
+  dirCount[e.direction]++
+  const k = kindByLearner.get(learner) ?? { normal: 0, reversed: 0, diagonal: 0 }
+  k[kindOf(e.direction)]++
+  kindByLearner.set(learner, k)
+}
+const dirTotal = Object.values(dirCount).reduce((a, b) => a + b, 0)
+const neverDiagonal = [...kindByLearner.values()].filter((k) => k.normal + k.reversed >= 10 && k.diagonal === 0).length
+
+// ── Voice reliability (engine × browser family; no audio, no transcripts used) ──
+const voice = new Map()
+for (const { event: e } of ev("spoken")) {
+  if (e.engine === "simulated" || e.engine === "sim") continue
+  const key = `${e.engine} · ${e.browser ?? "unknown"}`
+  const v = voice.get(key) ?? { engine: e.engine, browser: e.browser ?? "unknown", n: 0, ok: 0, silent: 0, tap: 0 }
+  v.n++
+  if (e.verdict === "correct" || e.verdict === "spelled") v.ok++
+  if (!e.heard && e.verdict === "wrong") v.silent++
+  if (e.mode === "tap") v.tap++
+  voice.set(key, v)
+}
+const voiceList = [...voice.values()].sort((a, b) => b.n - a.n)
+
 // ── Proposals ────────────────────────────────────────────────────────────
 const proposals = []
 const changed = Object.entries(cal.words).filter(([id, w]) => Math.abs(w.rating - MODEL_CONTEXT.seedRating(id)) >= 60)
@@ -271,6 +314,13 @@ if (armList.length >= 2) {
   if (best[1].n >= 20) proposals.push(`Prompt ${best[0]} leads on hook outcomes (${((best[1].gain / best[1].n) * 100).toFixed(1)} pts, n=${best[1].n}). Promote only if the lead holds with n ≥ 50 per arm.`)
   else proposals.push(`Prompt A/B: not enough outcomes to call a winner (need ≥ 20 per arm; have ${armList.map(([v, a]) => `${v}=${a.n}`).join(", ")}).`)
 }
+if (bonusCandidates.length)
+  proposals.push(`Discovered vocabulary: ${bonusCandidates.length} words players keep building on their own (${bonusCandidates.slice(0, 6).map(([w]) => w.toUpperCase()).join(", ")}…) → candidates in data/words/bonus-candidates.json; promote the useful, child-safe ones with \`npm run words:propose\` (needs the licensed lexicon for definitions).`)
+if (neverDiagonal > 0)
+  proposals.push(`Directions: ${neverDiagonal} player(s) with ≥ 10 finds have never found a diagonal → enable the coach tip "look diagonally" and let the director seed one diagonal for them.`)
+const engineRank = [...voiceList.reduce((m, v) => m.set(v.engine, { n: (m.get(v.engine)?.n ?? 0) + v.n, ok: (m.get(v.engine)?.ok ?? 0) + v.ok }), new Map())].filter(([, x]) => x.n >= 20).sort((a, b) => b[1].ok / b[1].n - a[1].ok / a[1].n)
+if (engineRank.length >= 2) proposals.push(`Voice: default engine order by success rate (n ≥ 20 each): ${engineRank.map(([k, x]) => `${k} ${Math.round((x.ok / x.n) * 100)}%`).join(" → ")}.`)
+else proposals.push(`Voice reliability: not enough real attempts per engine yet to propose an order (need ≥ 20 for 2+ engines).`)
 if (!proposals.length) proposals.push("No changes proposed: not enough evidence yet.")
 
 const tuning = {
@@ -291,6 +341,11 @@ writeFileSync(path.join(chartDir, "confusions.svg"), heatmap())
 writeFileSync(path.join(chartDir, "sessions.svg"), distribution())
 writeFileSync(path.join(chartDir, "prompts.svg"), armsChart())
 writeFileSync(path.join(ROOT, "data/tuning.proposed.json"), JSON.stringify(tuning, null, 2) + "\n")
+// A proposal only: words:propose validates them against the lexicon and queues them for the owner.
+writeFileSync(
+  path.join(ROOT, "data/words/bonus-candidates.json"),
+  JSON.stringify({ note: "Bonus words several players built on their own (learning run). A PROPOSAL: run `npm run words:propose` to validate and queue for owner approval.", generatedAt: new Date().toISOString(), words: bonusCandidates.map(([w, b]) => ({ word: w, learners: b.learners.size, finds: b.finds })) }, null, 2) + "\n",
+)
 
 const pct = (x) => `${Math.round(x * 100)}%`
 const md = [
@@ -346,6 +401,29 @@ const md = [
   ...[...engines.entries()].map(([k, x]) => `| ${k} | ${x.n} | ${pct(x.correct / x.n)} | ${pct(x.close / x.n)} | ${pct(x.wrong / x.n)} | ${pct(x.silent / x.n)} |`),
   "",
   "Whisper-vs-Web-Speech agreement needs both engines on the same attempt; the client sends one engine's result per attempt today, so this table compares engines across attempts only.",
+  "",
+  "## Discovered vocabulary (bonus words)",
+  "",
+  bonusRows.length
+    ? `${bonusRows.length} bonus-word finds, ${bonusWords.size} distinct words. Most-found (players · finds): ${bonusTop.slice(0, 15).map(([w, b]) => `${w} (${b.learners.size} · ${b.finds})`).join(", ")}.`
+    : "No bonus words recorded yet.",
+  "",
+  bonusCandidates.length ? `Word-list candidates (4+ letters, not yet game words): ${bonusCandidates.map(([w]) => w).join(", ")}.` : "No word-list candidates yet.",
+  "",
+  "## Directions",
+  "",
+  dirTotal
+    ? "| Direction | Finds | Share |\n|---|---|---|\n" + DIRS.map((d) => `| ${d} | ${dirCount[d]} | ${pct(dirCount[d] / dirTotal)} |`).join("\n")
+    : "No Word Burst or bonus-word directions recorded yet.",
+  "",
+  dirTotal ? `Players with ≥ 10 finds and no diagonal yet: ${neverDiagonal}.` : "",
+  "",
+  "## Voice reliability (engine × browser family)",
+  "",
+  voiceList.length
+    ? "| Engine | Browser | Attempts | Heard right | Nothing heard | Tap share |\n|---|---|---|---|---|---|\n" +
+      voiceList.map((v) => `| ${v.engine} | ${v.browser} | ${v.n} | ${pct(v.ok / v.n)} | ${pct(v.silent / v.n)} | ${pct(v.tap / v.n)} |`).join("\n")
+    : "No real (non-simulated) speech attempts yet.",
   "",
   "## Sessions",
   "",

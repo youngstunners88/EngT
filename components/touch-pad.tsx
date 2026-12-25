@@ -5,7 +5,7 @@
  * (170 ms delay, then every 50 ms) so steering feels like an action game, not a form.
  */
 import { useCallback, useEffect, useRef, type ReactNode } from "react"
-import { ArrowLeft, ArrowRight, ArrowDown, RotateCw, ChevronsDown, Mic } from "lucide-react"
+import { ArrowLeft, ArrowRight, ArrowDown, RotateCw, ChevronsDown, Mic, MicOff } from "lucide-react"
 
 function useHold(fn: () => void, repeat: boolean) {
   const t = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -42,11 +42,11 @@ function Pad({ label, onPress, repeat = false, className = "", children }: { lab
   )
 }
 
-/** Hold-to-talk: open the mic on press, check on release. */
-function MicPad({ onStart, onStop, live, calling, disabled }: { onStart: () => void; onStop: () => void; live: boolean; calling: boolean; disabled: boolean }) {
+/** Tap to talk (listens until you stop speaking) or hold to talk (until you let go). See lib/talk-gesture.ts. */
+function MicPad({ onStart, onStop, live, opening, calling, disabled, blocked }: { onStart: () => void; onStop: () => void; live: boolean; opening: boolean; calling: boolean; disabled: boolean; blocked: string | null }) {
   return (
     <button
-      aria-label="Hold to say the word"
+      aria-label={disabled ? `Mic: ${blocked ?? "not ready"}` : live ? "Listening: tap to stop" : "Tap or hold to say the word"}
       disabled={disabled}
       onPointerDown={(e) => {
         e.preventDefault()
@@ -56,12 +56,12 @@ function MicPad({ onStart, onStop, live, calling, disabled }: { onStart: () => v
       onPointerLeave={onStop}
       onPointerCancel={onStop}
       onContextMenu={(e) => e.preventDefault()}
-      className={`touch-none select-none rounded-2xl border-2 flex flex-col items-center justify-center font-black text-[10px] uppercase tracking-wider active:scale-95 transition-transform disabled:opacity-40 ${
-        live ? "bg-rose-500 border-rose-200 text-white mic-live" : calling ? "bg-gradient-to-b from-amber-300 to-orange-500 border-amber-100 text-slate-950 mic-call" : "bg-amber-400/20 border-amber-300/50 text-amber-100"
+      className={`touch-none select-none rounded-2xl border-2 flex flex-col items-center justify-center font-black text-[10px] uppercase tracking-wider active:scale-95 transition-transform disabled:opacity-50 ${
+        live ? "bg-rose-500 border-rose-200 text-white mic-live" : opening ? "bg-rose-400/70 border-rose-200 text-white" : calling ? "bg-gradient-to-b from-amber-300 to-orange-500 border-amber-100 text-slate-950 mic-call" : "bg-amber-400/20 border-amber-300/50 text-amber-100"
       }`}
     >
-      <Mic className="w-6 h-6" />
-      {live ? "Listening" : "Say it"}
+      {disabled && blocked ? <MicOff className="w-6 h-6" /> : <Mic className="w-6 h-6" />}
+      <span className="leading-tight text-center px-0.5">{disabled && blocked ? blocked : live ? "Listening" : opening ? "Opening" : "Say it"}</span>
     </button>
   )
 }
@@ -75,8 +75,10 @@ export function TouchPad({
   onMicStart,
   onMicStop,
   micLive,
+  micOpening = false,
   micCalling,
   micDisabled,
+  micBlocked = null,
 }: {
   onLeft: () => void
   onRight: () => void
@@ -86,8 +88,10 @@ export function TouchPad({
   onMicStart: () => void
   onMicStop: () => void
   micLive: boolean
+  micOpening?: boolean
   micCalling: boolean
   micDisabled: boolean
+  micBlocked?: string | null
 }) {
   const base = "bg-slate-800/80 border-white/15 text-white"
   return (
@@ -98,7 +102,7 @@ export function TouchPad({
       <Pad label="Rotate piece" onPress={onRotate} className="bg-violet-600/80 border-violet-300/40 text-white">
         <RotateCw className="w-6 h-6" />
       </Pad>
-      <MicPad onStart={onMicStart} onStop={onMicStop} live={micLive} calling={micCalling} disabled={micDisabled} />
+      <MicPad onStart={onMicStart} onStop={onMicStop} live={micLive} opening={micOpening} calling={micCalling} disabled={micDisabled} blocked={micBlocked} />
       <Pad label="Move right" onPress={onRight} repeat className={`${base} row-span-2`}>
         <ArrowRight className="w-7 h-7" />
       </Pad>

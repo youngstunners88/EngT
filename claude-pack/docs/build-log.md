@@ -191,3 +191,158 @@ owner/session, not by me — the kill was blocked).
 so only the hardest words are drawn (`npm run art:words` continues the rest overnight; or install a CUDA 11.8 PyTorch, ~2.5 GB —
 owner's call). Lexicon download, Earshot reinstall (GitHub code), Wiktionary etymologies (CC BY-SA → skipped, so no etymology
 reveal), real-microphone playtest (no mic in the pane; owner with OBS), MediaPipe mouth-shape feedback (children: camera off).
+
+## 2026-12-09 — "Find Every Word" + itch launch, Phase 1: "Say it!" fixed (branch `feat/itch-launch`, cut from `feat/layer3`)
+
+**Root cause (reproduced, not guessed).** The dev-server log showed zero `POST /api/speech/check` in the owner's session,
+so no recording ever finished. Two causes, both on the client: (1) in the owner's real Chrome the mic permission was still
+`prompt` (never granted, one input device present) — the button was **hold-only** and opening the mic is async: a click
+released before `getUserMedia` resolved, `stop()` returned early because `listeningRef` wasn't set yet, and on the first press
+the permission prompt swallowed the release. Listening then started after the player had spoken and ended silently at 4 s.
+(2) In the Claude app's browser pane the mic is hard-blocked (`NotAllowedError`), and the only sign was grey text under the
+button. Groq was fine (`GET` → `{"engines":["groq"]}`).
+
+**Fix.** `lib/talk-gesture.ts` — a pure press machine: tap (< 250 ms, or any press interrupted by the permission prompt) keeps
+listening until end of speech (700 ms quiet after ≥ 120 ms of speech, from the analyser level), a second tap, or 5 s; hold stops
+on release (4 s cap); a release during mic opening is remembered; a press after 6 s of "opening" (ignored prompt) retries.
+The mic stream is now closed after every attempt (before, it stayed open after the first use). Clear mic states: denied (browser-
+specific fix, or "Open in its own window" when framed, e.g. itch), no device, busy, unsupported — as a red banner, and the
+disabled button says why ("Wait for GO", "Paused", …). Mic primed on the briefing screen (`components/mic-primer.tsx`) and in
+the tutorial. `?mic` diagnostics panel (`components/mic-diagnostics.tsx`); `?mic=local` skips the server to test the itch chain.
+
+**On-device recognition (owner chose on-device, 2026-12-09).** Measured in the browser on this laptop, 90 clips = 30 game words
+× (Piper alba, alba + pink noise at 1.08×, Piper US male):
+
+| Engine | Heard | False accepts (other word's audio) | Median time | Download |
+|---|---|---|---|---|
+| **Vosk small-en-us 0.15, grammar `[target, [unk]]`** | **86 / 90** | **0 / 90** | **243 ms** | 41 MB model + 5.8 MB lib |
+| Vosk, free vocabulary | 72 / 90 | — | ~1 s | (same) |
+| Whisper tiny.en q8 (transformers.js, wasm) | far fewer (dog→"Duck", moon→"Amen", book→"Check", bird→"Third") | — | several s per clip | 41 MB model + 14–28 MB runtime |
+
+Chosen: Vosk with the grammar pass, plus a free pass only when the target isn't heard (gives "I heard …" text for coaching and
+the confusion model). In game (fake mic fed the word clip, `?mic=local`): 4/4 tap/hold attempts correct, result ~0.4 s after
+the player stops; model load 3.5–15 s first time (cached after). Chain: server → on-device → browser → type; in the static build
+the browser recogniser (audio to Google/Apple) is used only if on-device can't load.
+
+**Layer check.** Rent: STT engines (Groq, Vosk, Web Speech) behind `use-speech-check.ts` / `on-device-stt.ts`. Build: tap/hold,
+priming, states, the chain. Learn: `spoken` events gain `mode` and `browser` (family only) → learning-run voice-reliability section.
+
+**Not verified here:** a real-microphone run (the pane blocks the mic; the owner's Chrome needs the owner to click Allow and
+speak) — target ≥ 8 / 10 heard, 5 taps + 5 holds.
+
+## 2026-12-09 — Phase 2: the target word in any direction + a gentler "harder" ladder
+
+**Change.** `findWordMatch` (`lib/engine/hazards.ts`) reads the target in all 8 directions and returns the cells in spelling
+order plus the `direction`. Preference: normal reading (→, ↓) over reversed (←, ↑) over diagonals; within a kind, nearest the
+bottom; a palindrome bursts once. Same base Word Burst score in every direction; reversed/diagonal finds add **Sharp Eyes**
+(`SHARP_EYES_MULT` = ×1.25 in `adventure.ts`, owner-tunable) as its own `sharp-eyes` event and popup. Every Word Burst draws a
+line along its cells (`WordSweep` in `game-board.tsx`, reduced-motion = a still line that fades). `direction` is recorded on
+the history entry, the `resolved` learner event (`how: "board"`) and the sim's telemetry. Dev hook `window.__engtBoard(rows,
+letter, col)` stages a board for playtests. Existing test changed on purpose: `findWordOnBoard(b, "tac")` used to be `null`;
+it now reads CAT right→left (the owner's ask). Tests: one board per direction, palindrome, preference order (3 cases), runs off
+the edge, diagonal wrap, Sharp Eyes scoring and direction in `rules.test.ts`.
+
+**Director (acting on the 2026-12-06 sim findings).** Harder ladder: take help away first, then at most **two** pressure knobs
+above neutral (`MAX_PRESSURE_KNOBS`), one step each (harder words, then fuse −1, then snares); no new pressure and no fuse
+tightening for `DRILL_CALM` = 6 encounters after a drill; a reversal of direction waits 2× the cooldown (the average learner
+see-sawed once bursts could read 8 ways). Sim report now has a **robustness table (mean over 20 seeds)** because the one-seed
+table swung ±10 points on unrelated rule changes (board finds are ~2 % of resolutions; 8 directions added ~6 per 1,000).
+
+| 20-seed means, director on | before (feat/layer3) | after | |
+|---|---|---|---|
+| TH→S speaker: frustration / timeouts | 13 % / 13.9 | **7 % / 11.4** | drill no longer tightens the fuse |
+| advanced: frustration / timeouts | 8 % / 9.8 | **1 % / 3.0** | gentler ladder |
+| average learner: frustration / timeouts / flip-flops | 24 % / 22.1 / 3.0 | 26 % / 22.1 / **2.5** | +2 pts frustration is within seed noise; timeouts identical |
+| slow typer: frustration | 12 % | 12 % | unchanged |
+| quitter: frustration / rage quits | 45 % / 5.3 | 44 % / 5.4 | unchanged |
+
+**Layer check.** Rent: nothing. Build: 8-direction Word Burst, Sharp Eyes, the sweep. Learn: `resolved.direction` → the
+learning-run directions section (Phase 3) can say who never finds reversed or diagonal words.
+
+## 2026-12-09 — Phase 3: bonus words (real words the player builds that aren't the target)
+
+**Rules (owner: 3+ letters, cells stay).** After each lock, `scanBonusWords` (`lib/engine/bonus-words.ts`, pure) reads every
+row, column and diagonal through the new cells both ways; a dictionary word that uses ≥ 1 new cell and isn't the target is a
+bonus. Longest first, normal reading first; a word wholly inside a longer find on the same line scores once (TENT, not TEN;
+NIT, not also TIN). Max 2 per lock; once per run (a repeat → "again!", no score). Reward: letters × 10 × level, Hype +5 (one
+visible notch; "+1" on a 0–100 meter is invisible), a violet sweep labelled with the word, a popup (+ the definition when the
+game knows the word), the word spoken (its Piper clip if it has one, else an on-device browser voice) only when Lumen is quiet.
+Cells stay, so the target's fuse / Courage / Fever balance is untouched; bonus words never feed the director's first-try
+measure or SM-2/Elo. Building TEN on a NET-target board is a bonus **and**, read backwards, a Word Burst of NET (tested).
+
+**Dictionary (layer 1, rented).** SCOWL 2020.12.07 (licence checked: permissive, notice kept; shipped as
+`bonus-words.LICENCE.txt`). Owner approved the download. Open English WordNet was **not** downloaded (not in the approved list),
+so popups show a definition only for words the game already has. Static file, loaded lazily after play starts.
+**Frequency, measured in the sim before shipping:** SCOWL 10–35 gave **63 bonus words per 100 pieces**, 83 % of them 3 letters
+(tee, err, rue, eon…). Now 3-letter words come from level 10 only and 4-letter from ≤ 20: **20–29 per 100 pieces** (one every
+~4 pieces; a bonus-hunter persona 69). A 4-letter minimum would be ~6 per 100 — owner's call (asked below).
+
+**Content safety.** `data/lexicon/blocklist.txt` (profanity, sexual, slurs, violence, drugs/alcohol/gambling, toilet; `~roots`;
+`@both` blocks reverse readings for the strong sections only — "live" must survive "evil", "stop" must survive "pots").
+Applied at build time and again at run time; the runtime ships **hashes only** (`lib/blocklist.generated.ts`), so the game's JS
+never contains the words. Tests: every entry (and a word for every root), placed in all 8 directions with a dictionary that
+wrongly *contains* them → zero bonus events; the shipped list contains no blocked word; the generated module holds no words.
+
+**Learning loop (layer 3).** `bonus_word { word, length, direction, level }` (each field names its decision, `types/learner.ts`);
+"Words you found" on the run summary; a count on Progress (tooltip lists recent ones). Coach: `bonusWordsFound` (≤ 5, regex +
+server-side blocklist re-check) feeds a memory line ("Last time you found TIN, NET and TEN by yourself"); the rule-based
+briefing moved to `lib/coach-fallback.ts` (the itch build calls it in the browser). New prompt arm **v3** with all five parts
+(Identity, Task, Context, Constraints, Output format), measured by the existing A/B. Director: when the pressure cap is reached a
+strong player gets **"find a 4-letter word in any direction"** instead of more pressure; meeting it replays the gold-word
+celebration. Learning run: **Discovered vocabulary** (→ `data/words/bonus-candidates.json`), **Directions** (share per direction;
+players who never find a diagonal), **Voice reliability** (engine × browser family) — each ends in a proposal. The sim plays
+with bonus words on and reports bonus words / 100 pieces; persona trait `bonusHunter`.
+
+## 2026-12-09 — Phase 4: three new songs
+
+Owner confirmed the Suno **paid** plan for "Soft 3.1", "ZULU" and "Breathe" (LICENCES.md). Measured: existing tracks −14.9 /
+−15.7 LUFS, new −15.8 / −13.3 / −14.5. Two-pass loudnorm to −16 (result −16.4 LUFS, true peak ≈ −4.5 dBTP), 128 kbps, tags
+stripped → `track-8` (3.4 MB), `track-9`, `track-10` (3.5 MB). Originals untouched. Placement is data (`MUSIC` in
+`use-background-music.ts`): ZULU joins the play rotation; "Breathe" is the new `calm` mode (sound drills, and 25 s after a lost
+Courage point; Fever and boss tracks still win); "Soft 3.1" plays on menu / briefing / Progress (`MenuMusic`, starts on the
+first tap when autoplay is blocked; hidden tab = silent). Music now streams (`preload="none"`). Verified in the browser:
+menu → track-8, game → track-0, burnt fuse (Courage −1) → track-10; no 404s. **Not verified:** the songs' fit by ear (I can
+measure loudness, not taste) — owner to listen. Layer: Layer 2 only (no decision needs which track was playing yet).
+
+## 2026-12-09 — Phase 5: the itch.io release (static, no server)
+
+**Build.** `npm run build:itch` (`scripts/build-itch.mjs`): rsync a staging copy **without `app/api`** (POST route handlers
+can't be exported; chosen over a `pageExtensions` scheme because it renames nothing and leaves the dev/server build untouched),
+`next build` with `ITCH=1` (`output: "export"`, `trailingSlash`) and `NEXT_PUBLIC_STATIC=1`, then post-process for itch's CDN
+sub-folder: relative `_next/` and public paths per page depth (attributes and the inline RSC payload), CSS font URLs → `../media/`,
+webpack public path derived from its own `<script>` URL, RSC `.txt` payloads dropped. Result: **502 files, 86 MB extracted,
+80 MB zip** (itch limits: 1,000 files / 500 MB / 200 MB per file; largest = the 41 MB speech model).
+
+**No server, every fallback kept.** All client `/api` calls check `IS_STATIC`: coach → `lib/coach-fallback.ts` in the browser
+(still uses the learner's memory incl. bonus words), speech → on-device Vosk only (no browser recogniser unless on-device
+fails), ElevenLabs TTS → pre-rendered clips, teacher lists → typed + `validateWords(…, null)` (photo OCR hidden), telemetry off.
+**Vercel Analytics was loading in every production build — now off in the static build** (the page promises no tracking).
+Bonus words are spoken only with an on-device browser voice. Every `public/` URL goes through `asset()`; page links name
+`…/index.html` (itch answers 403 for folder URLs) via `pageHref` / `NavLink` (plain anchors in static).
+
+**Proof (served at `http://localhost:4173/html/123456/index.html`, 403 on folders like itch).** Menu → briefing ("offline mode"
+coach) → game (voice clips, letters, music, bonus dictionary all loaded from the sub-path) → game over → restart → Progress
+(`…/progress/index.html`, fits 1024×768) → Menu: **zero 404 / 403 from the game** (the browser's own `/favicon.ico` probe at
+the domain root is the only miss). At 375×667: no scroll; `?mic` engines = `on-device` only; tap "fish" and hold "tree" both
+heard correctly from the fake mic. `npm run build` (server) still passes.
+
+**Page.** `distribution/itch/` workspace (`CONTEXT.md`: platform rules, settings, copy for parents/teachers/players, privacy,
+credits, checklist) + skill `engt-itch-release`. Media from `scripts/itch/capture.mjs` (Playwright + system Chromium, Chrome's
+screencast → ffmpeg; stages moments with the dev-only `__engtBoard`) and `scripts/itch/trailer.sh` (ffmpeg, owner's "ZULU"):
+cover 630×500, 6 screenshots (desktop + phone, menu / diagonal burst / bonus word / Progress), a GIF of a diagonal Word Burst
+and a bonus word, a 24 s trailer. The trailer is ffmpeg rather than HyperFrames: same output, no extra toolchain.
+
+**Not done here (owner's part):** itch account / slug, `butler login`, the upload, testing the mic inside itch's iframe, and
+making the page public. Layer: rented hosting + page; built the static build; what learns stays the layer above (page copy).
+
+## 2026-12-10 — Renamed to English Blox
+- **Change:** the game is now **English Blox — Speak to Survive** (was "Word Tower" in the header and "Letter Tetris" on the
+  menu). The tab title, menu, both shell headers, weekly report, export errors, itch cover, screenshots, GIF and trailer all
+  changed; the itch page title too. The saved-progress key `english-tetris.learner.v1` and the itch address
+  `youngstunners88.itch.io/english-tetris` are unchanged.
+- **Why:** the owner chose the name; "Tetris" is a trademark that is enforced against games on itch.io.
+- **Also:** `scripts/itch/trailer.sh` now builds the page GIF and cuts both from the capture marks (no fixed seconds), and
+  the sim's report hook has a 3-minute limit (its 20-seed sweep outran vitest's 10 s default on a busy machine).
+- **Files:** `app/layout.tsx`, `components/main-menu.tsx`, `components/tetris-game.tsx`, `components/mobile-tetris-game.tsx`,
+  `components/progress/teacher-panel.tsx`, `hooks/use-progress.ts`, `scripts/recap.mjs`, `scripts/itch/trailer.sh`,
+  `lib/sim/sim.spec.ts`, `distribution/itch/`, `CLAUDE.md`, `README.md`.

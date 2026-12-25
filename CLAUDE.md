@@ -1,6 +1,6 @@
 # EngT — router for Claude Code
 
-**Word Tower — Speak to Survive.** English-vocabulary falling blocks. Every word is an encounter: Lumen spells it aloud letter by
+**English Blox — Speak to Survive.** English-vocabulary falling blocks. Every word is an encounter: Lumen spells it aloud letter by
 letter, then the player **says it** (Voice Blast, the strongest move), types it (Letter Strike) or spells it on the board (Word Burst)
 before its fuse burns out. Courage, Hype → Fever and boss floors raise the stakes.
 An SM-2 learner model decides which word comes next; a coach briefs the player before each session.
@@ -20,6 +20,9 @@ npm run sim          # simulated learners on the real engine: proof the game ada
 npm run learning-run # outer loop over .telemetry/ → data/tuning.proposed.json + charted report; `-- --approve` ships it
 npm run voice        # re-render announcer, letter and word clips (Piper, offline) after editing data/announcer.json or words
 npm run voice:el     # ElevenLabs hero voices: dry run + character count; `-- --yes` spends credits (ask the owner first)
+npm run bonus-words  # rebuild public/data/bonus-words.txt (SCOWL + blocklist) and lib/blocklist.generated.ts
+npm run speech-model # fetch the on-device speech model into public/models/ (41 MB, not committed)
+npm run build:itch   # static itch.io build → out-itch/ + dist-itch/engt-itch.zip (distribution/itch/CONTEXT.md)
 ```
 
 No env vars are needed to play. `.env.example` lists the optional ones (coach AI, ElevenLabs).
@@ -56,7 +59,7 @@ Assets made with creative-hub tools enter **only** through `public/` (see §4).
 | Voice / TTS | `app/api/CONTEXT.md` | `app/api/elevenlabs/speak/route.ts`, `hooks/use-elevenlabs-voice.ts` | — | Browser speech takes over when the API fails |
 | Adding or changing words | `data/CONTEXT.md`, `claude-pack/curriculum/word-selection.md` | `data/words.ts` | skill `claude-pack/skills/curriculum-designer-skill.md`; Tesseract lane (§4) for scanned lists | Ids stay unique and are never reused |
 | Game feel: stakes, hazards, combos, juice, events, fuse, Courage, Fever, bosses | skill `engt-game-feel` | `lib/engine/rules.ts`, `lib/engine/adventure.ts`, `hooks/use-game-fx.ts` | skills `engt-game-feel`, `engt-playtest` | `npm test` green; event fires with picture + sound + voice at both sizes |
-| "Say it!": speech recognition, matching, mic UX | skill `engt-speech` | `lib/speech-match.ts`, `hooks/use-speech-check.ts`, `app/api/speech/check/route.ts`, `hooks/use-encounter.ts` | skill `engt-speech`, `security-review` | Works with the mic denied; route caps size, logs nothing |
+| "Say it!": speech recognition, matching, mic UX | skill `engt-speech` | `lib/talk-gesture.ts` (tap/hold), `lib/speech-match.ts`, `hooks/use-speech-check.ts`, `hooks/on-device-stt.ts`, `app/api/speech/check/route.ts`, `hooks/use-encounter.ts` | skill `engt-speech`, `security-review`; `?mic` panel | Tap **and** hold work first try; works with the mic denied; route caps size, logs nothing |
 | Animation: canvas FX, GSAP timelines, the cast | `components/CONTEXT.md` | `components/fx-canvas.tsx`, `components/cast/*`, `components/encounter-banner.tsx` | skill `engt-game-feel` | Reduced motion respected; no scroll at both sizes |
 | Announcer / character voices / word pronunciation | skill `engt-voice` | `data/announcer.json` → `npm run voice` | skill `engt-voice` | Clip plays in-game; licence in `LICENCES.md` |
 | Music, SFX | skill `engt-music-sfx` | `hooks/use-background-music.ts`, `hooks/use-audio.ts` | skill `engt-music-sfx` | Audible at session start; voice stays on top of the mix |
@@ -68,6 +71,9 @@ Assets made with creative-hub tools enter **only** through `public/` (see §4).
 | Progress screen, weekly report, teacher word lists, data export/import | `components/CONTEXT.md` | `components/progress/*`, `lib/progress.ts`, `hooks/use-progress.ts`, `app/api/wordlist` | `dataviz` for charts; `design:design-critique` | Fits 1024×768 and 375×667 with no page scroll |
 | Generated / imported words, word cards, medals, SFX, recap video | `data/CONTEXT.md` | `data/words/`, `scripts/*`, `recap/` | skill `engt-content-pipeline` | Validated against the lexicon, licence in `LICENCES.md`, owner approved |
 | Product direction / what to build next | `claude-pack/planning/CONTEXT.md`, `claude-pack/planning/layer3-roadmap.md` | `claude-pack/docs/build-log.md` | — | Decision recorded in the build log |
+| **itch.io release**: static build (no server), sub-path test, page media, butler upload | `distribution/itch/CONTEXT.md` | `scripts/build-itch.mjs`, `lib/static-build.ts`, `scripts/itch/*` | skill `engt-itch-release`, `security-review` | `npm run build:itch` under the limits; plays from `…/html/123456/index.html` with zero 404s at both sizes; page stays Draft until the owner says public |
+| Board words: target in 8 directions (Sharp Eyes), **bonus words**, the blocklist | `lib/CONTEXT.md` | `lib/engine/hazards.ts` (`findWordMatch`), `lib/engine/bonus-words.ts`, `lib/bonus-dictionary.ts`, `data/lexicon/blocklist.txt` → `npm run bonus-words` | skills `engt-game-feel`, `engt-learning-loop` | `npm test` green incl. the 8-direction blocklist test; sim reports bonus words / 100 pieces |
+| **Which layer to build at** (any new feature: rent / build / learn) | `claude-pack/planning/coach-lessons.md` (the layer test) | — | — | Build log names the layer; commodity parts sit behind an interface; the feature emits an event with a `learning-run` path |
 
 ## 4. Creative-hub tools (`~/creative-hub`)
 
@@ -88,6 +94,25 @@ Which tool serves which game need, and the rules, are in **`claude-pack/creative
 - **Never rename `english-tetris.learner.v1`** or change `WordStat` fields without a migration in `lib/learner-store.ts` — that is the player's saved progress.
 - **Mobile and desktop shells must stay in step.** Shared logic goes in hooks, not duplicated in both shells.
 - `components/ui/*` is shadcn-generated. Don't hand-edit it; add or regenerate through shadcn.
-- **Hold Enter = Say it!** (push-to-talk). The mic opens only while held; never record otherwise.
+- **Say it! = tap or hold** (the mic button or Enter): a tap listens until the player stops talking, a hold until release
+  (`lib/talk-gesture.ts`). The mic is opened per attempt and closed right after; never record otherwise.
 - **The engine never imports Pixi, GSAP, audio or the learner model.** Fx react to events.
 - Log meaningful changes in `claude-pack/docs/build-log.md` (date, change, reason, files).
+- **Commit, push, merge and ship without asking when it's right** (owner's standing rule, 2026-12-10). Don't end a turn
+  with "shall I commit / push / merge / upload?". Do it, then report what you did and where.
+  - **Commit + push** when finished work passes the "Done means" gate (§1). Use a feature branch, never commit
+    straight to `main`, and never commit secrets (`.env*`).
+  - **Ship** means `npm run build:itch` and then `butler push out-itch youngstunners88/english-tetris:html5`, once the
+    release checklist in `distribution/itch/CONTEXT.md` passes (sub-path test at both sizes, zero 404s). butler only
+    updates the build. The page's **visibility (Draft → Public) stays the owner's switch** in the itch dashboard,
+    because the audience includes children.
+  - **Merge** when a PR is clear, meaning **all** of these hold:
+    1. GitHub says it is open, not a draft, `MERGEABLE` / `CLEAN` (no conflicts), and any CI checks pass.
+    2. On the PR's head: `npm run typecheck`, `npm test` and `npm run sim` are green and `npm run build` passes.
+    3. Its base is `main`, or the PR below it in the stack was merged first. Merge bottom-up, then retarget the next
+       PR to `main` (`gh pr edit N --base main`) and check it again.
+    4. Its body has no unticked box that verifies the PR's own change (e.g. "real-microphone test"). Release steps
+       and owner decisions that don't change the code (itch upload, approving tuning) don't block.
+
+    Use a merge commit (`gh pr merge N --merge`), the same way #1 was merged.
+  - **Never:** force-push, merge a red or conflicted PR, use admin bypass, or flip the itch page to Public.

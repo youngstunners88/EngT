@@ -32,3 +32,11 @@ next-env.d.ts
 public/recaps/
 recap/.hyperframes/
 recap/renders/
+# On-device speech model (41 MB): fetched by `npm run speech-model`, shipped in the itch zip, not committed
+public/models/
+# Static itch.io export
+/out-itch/
+/dist-itch/
+.cache/
+# Raw capture recordings (re-made by scripts/itch/capture.mjs)
+/distribution/itch/assets/raw/

@@ -4,6 +4,11 @@ import { readFile } from "node:fs/promises"
 import path from "node:path"
 import type { Difficulty } from "@/types/learner"
 import { PROMPT_ARMS } from "@/lib/coach-outcomes"
+import { buildDeterministicBriefing } from "@/lib/coach-fallback"
+import { isBlocked, rulesFromJson } from "@/lib/blocklist"
+import { BLOCKLIST_HASHES } from "@/lib/blocklist.generated"
+
+const BLOCK_RULES = rulesFromJson(BLOCKLIST_HASHES as Parameters<typeof rulesFromJson>[0])
 
 export const runtime = "nodejs"
 
@@ -42,6 +47,8 @@ const RequestSchema = z.object({
   weakLetters: z.array(z.string().regex(/^[a-z]$/)).max(3).catch([]),
   hooksWorked: z.array(word).max(5).catch([]),
   hooksDidnt: z.array(word).max(5).catch([]),
+  /** Bonus words the player found on their own (discovered vocabulary). Capped; re-checked against the blocklist here. */
+  bonusWordsFound: z.array(word).max(5).catch([]),
 })
 type BriefingRequest = z.infer<typeof RequestSchema> & { difficulty: Difficulty }
 
@@ -88,7 +95,7 @@ export async function POST(req: Request) {
     if (text.length > 16_000) return Response.json({ error: "Body too large" }, { status: 413 })
     const parsed = RequestSchema.safeParse(JSON.parse(text))
     if (!parsed.success) return Response.json({ error: "Invalid briefing request" }, { status: 400 })
-    body = parsed.data
+    body = { ...parsed.data, bonusWordsFound: parsed.data.bonusWordsFound.filter((w) => /^[a-z]{3,10}$/.test(w) && !isBlocked(BLOCK_RULES, w)) }
   } catch {
     return Response.json({ error: "Invalid JSON body" }, { status: 400 })
   }
@@ -244,70 +251,6 @@ async function briefWithGroq(system: string, prompt: string) {
   return BriefingSchema.parse(JSON.parse(content))
 }
 
-/**
- * Deterministic briefing built straight from the learner's data.
- * Used when the AI layer is unavailable. Still personalized — just rule-based.
- */
-function buildDeterministicBriefing(body: BriefingRequest) {
-  const isFirstSession = body.totalSessions === 0
-  const hasStruggles = body.strugglingWords.length > 0
-  const hasMastery = body.masteredCount > 0
-
-  let message: string
-  if (isFirstSession) {
-    message =
-      "Welcome. The system hasn't seen you play yet, so this first session is calibration — every word you complete or miss teaches it what to show you next."
-  } else if (hasStruggles && hasMastery) {
-    message =
-      `You've completed ${body.totalWordsCompleted} words across ${body.totalSessions} session${body.totalSessions === 1 ? "" : "s"}, ` +
-      `with ${body.masteredCount} mastered and a best streak of ${body.bestStreak}. ` +
-      `A few words are still tripping you up — today's session will weight them heavier so they actually stick.`
-  } else if (hasMastery) {
-    message =
-      `${body.masteredCount} words mastered and a best streak of ${body.bestStreak}. ` +
-      `No clear struggle pattern right now, so the system will mix in fresh words to push your range.`
-  } else {
-    message =
-      `${body.totalSessions} session${body.totalSessions === 1 ? "" : "s"} so far, ${body.totalWordsCompleted} words completed. ` +
-      `Keep going — the system needs a few more reps before the picture sharpens.`
-  }
-
-  const sound = body.soundPatterns[0]
-  if (sound && !isFirstSession) message += ` One habit to watch: ${sound.label} (${sound.recent}). Lumen will slip in a few sound drills for it.`
-  if (body.hooksWorked.length > 0) message += ` Your memory tricks for ${body.hooksWorked.slice(0, 2).join(" and ")} worked, so keep using them.`
-
-  let todayFocus: string
-  if (sound && body.promptVersion === "v2") {
-    todayFocus = `Say three words with that sound right on your first try.`
-  } else if (body.dueForReviewCount > 0) {
-    todayFocus = `${body.dueForReviewCount} word${body.dueForReviewCount === 1 ? " is" : "s are"} due for review — they'll show up first.`
-  } else if (hasStruggles) {
-    todayFocus = `Locking in the words you've been missing: ${body.strugglingWords
-      .slice(0, 3)
-      .map((w) => w.word)
-      .join(", ")}.`
-  } else {
-    todayFocus = "Stretching your range with new words while the system watches for patterns."
-  }
-
-  const focusWords = focusList(body).map((w) => ({
-    word: w.word,
-    definition: w.definition,
-    exampleSentence: `Try using "${w.word}" in a sentence today — for example: "${capitalize(w.word)} matters here."`,
-    memoryHook: `Miss rate ${Math.round(w.missRate * 100)}% — your brain keeps slipping on this one. Slow down when it falls.`,
-  }))
-
-  return { message, todayFocus, focusWords }
-}
-
-function focusList(body: BriefingRequest) {
-  return body.strugglingWords.slice(0, 4)
-}
-
-function capitalize(s: string): string {
-  return s.length === 0 ? s : s[0].toUpperCase() + s.slice(1)
-}
-
 function buildSummaryText(body: BriefingRequest): string {
   const lines: string[] = []
   lines.push(`Difficulty: ${body.difficulty}`)
@@ -341,6 +284,8 @@ function buildSummaryText(body: BriefingRequest): string {
   if (body.weakLetters.length > 0) lines.push(`Letters they often mistype: ${body.weakLetters.join(", ")}`)
   if (body.hooksWorked.length > 0) lines.push(`Memory hooks that WORKED for this player before (their accuracy rose): ${body.hooksWorked.join(", ")}`)
   if (body.hooksDidnt.length > 0) lines.push(`Memory hooks that did NOT help yet: ${body.hooksDidnt.join(", ")}`)
+  if (body.bonusWordsFound.length > 0)
+    lines.push(`Real words they built on the board by themselves last time (praise ONLY these if you mention any): ${body.bonusWordsFound.map((w) => w.toUpperCase()).join(", ")}`)
 
   return lines.join("\n")
 }

@@ -4,6 +4,7 @@
  * End of a run: the Word Book. Words spoken / spelled / typed / burst / missed, Fevers, bosses beaten,
  * and a "Say them again" rapid-fire round over the words that weren't spoken (speaking practice that feeds SM-2).
  */
+import { asset } from "@/lib/static-build"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import type { GameState, WordData } from "@/types/game"
 import type { AnnouncerApi } from "@/hooks/use-announcer"
@@ -75,6 +76,7 @@ export function RunSummary({ gameState, announcer, onRestart, onReview, compact 
   }, [mode, simulate])
 
   const headline = gameState.endReason === "courage" ? "Courage lost" : "Buried"
+  const found = gameState.bonusFinds.filter((f) => !f.repeat).map((f) => f.word)
 
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 rounded-2xl">
@@ -85,6 +87,13 @@ export function RunSummary({ gameState, announcer, onRestart, onReview, compact 
             <div className="mt-2 text-white/80 text-sm">
               <span className="text-amber-300 font-bold text-lg">{gameState.score.toLocaleString()}</span> points
             </div>
+            {found.length > 0 && (
+              <div className="mt-2 text-[clamp(10px,3.2cqw,13px)] text-violet-200" aria-label="Words you found">
+                <span className="uppercase tracking-wider text-white/45 text-[0.85em]">Words you found </span>
+                <span className="font-bold">{found.slice(0, 6).map((w) => w.toUpperCase()).join(" · ")}</span>
+                {found.length > 6 && <span className="text-white/45"> +{found.length - 6}</span>}
+              </div>
+            )}
             <div className="mt-3 grid grid-cols-3 gap-1.5 text-[clamp(10px,3.2cqw,13px)]">
               <Tile label="Spoken" value={count("spoken") + count("spelled")} tone="text-amber-300" icon={<Mic className="w-3.5 h-3.5" />} />
               <Tile label="Typed / burst" value={count("typed") + count("burst")} tone="text-sky-300" icon={<BookOpen className="w-3.5 h-3.5" />} />
@@ -123,11 +132,12 @@ export function RunSummary({ gameState, announcer, onRestart, onReview, compact 
                   onPointerDown={(e) => {
                     e.preventDefault()
                     announcer.hush()
-                    void speech.start()
+                    speech.press()
                   }}
-                  onPointerUp={speech.stop}
-                  onPointerLeave={speech.stop}
-                  aria-label="Hold to say it"
+                  onPointerUp={speech.release}
+                  onPointerLeave={speech.release}
+                  onPointerCancel={speech.release}
+                  aria-label={speech.status === "listening" ? "Listening: tap to stop" : "Tap or hold to say it"}
                   className={`h-16 w-16 rounded-full border-2 flex items-center justify-center active:scale-95 ${speech.status === "listening" ? "bg-rose-500 border-rose-200 text-white mic-live" : "bg-gradient-to-b from-amber-300 to-orange-500 border-amber-100 text-slate-950 mic-call"}`}
                 >
                   <Mic className="w-7 h-7" />
@@ -135,7 +145,7 @@ export function RunSummary({ gameState, announcer, onRestart, onReview, compact 
                 <button onClick={() => { setAttempts(0); setIdx((i) => i + 1) }} className="h-11 px-3 rounded-full border border-white/20 text-white/70 text-xs active:scale-95">Skip</button>
               </div>
               <div className="mt-2 text-xs text-white/60 h-4">
-                {speech.status === "listening" ? speech.caption || "Listening…" : speech.last?.heard ? `Heard: “${speech.last.heard}”` : "Hold the mic and say it"}
+                {speech.status === "listening" ? speech.caption || "Listening…" : speech.advice ? speech.advice : speech.last?.heard ? `Heard: “${speech.last.heard}”` : "Tap the mic and say it"}
               </div>
               <div className="mt-3 flex justify-center gap-1.5">
                 {review.map((w) => (
@@ -167,7 +177,7 @@ function WordCard({ id }: { id: string }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={`/art/words/${id}.webp`}
+      src={asset(`/art/words/${id}.webp`)}
       alt=""
       width={72}
       height={72}

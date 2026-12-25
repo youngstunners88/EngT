@@ -1,5 +1,6 @@
 "use client"
 
+import { IS_STATIC } from "@/lib/static-build"
 import { useCallback, useRef, useState } from "react"
 
 const VOICE_ID = "EXAVITQu4vr4xnSDxMaL" // Sarah - clear, friendly voice
@@ -86,6 +87,8 @@ export function useElevenLabsVoice() {
       setIsLoading(true)
 
       try {
+        // The static (itch) build has no server: pre-rendered clips and browser speech only.
+        if (IS_STATIC) throw new Error("No TTS server in the static build")
         const response = await fetch("/api/elevenlabs/speak", {
           method: "POST",
           headers: { "Content-Type": "application/json" },

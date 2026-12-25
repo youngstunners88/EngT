@@ -9,7 +9,7 @@
 import type React from "react"
 import type { ReactNode } from "react"
 import type { GameState } from "@/types/game"
-import type { FxState } from "@/hooks/use-game-fx"
+import type { FxState, Sweep } from "@/hooks/use-game-fx"
 import { landingRow } from "@/lib/engine/hazards"
 import { BoardFxOverlay, ShakeFrame, ghostClass, kindClass } from "./board-fx"
 import { RotateCcw } from "lucide-react"
@@ -92,6 +92,8 @@ export function GameBoard({ gameState, isPaused, fx, countdown, onRestart, overl
                   }}
                 />
               ))}
+            {/* Word sweeps: a line drawn along a word found on the board (any of 8 directions) */}
+            {fx?.sweeps.map((sw) => <WordSweep key={sw.key} sweep={sw} />)}
           </div>
         </ShakeFrame>
 
@@ -101,7 +103,7 @@ export function GameBoard({ gameState, isPaused, fx, countdown, onRestart, overl
         {/* Score pop-ups */}
         <div className="absolute inset-x-0 top-[42%] flex flex-col items-center pointer-events-none">
           {fx?.popups.map((p) => (
-            <div key={p.key} className={`fx-popup fx-popup-${p.tone}`}>
+            <div key={p.key} className={`fx-popup fx-popup-${p.tone}${p.small ? " fx-popup-small" : ""}`}>
               {p.text}
             </div>
           ))}
@@ -147,5 +149,30 @@ export function GameBoard({ gameState, isPaused, fx, countdown, onRestart, overl
         )}
       </div>
     </div>
+  )
+}
+
+const SWEEP_COLOURS: Record<string, string> = { gold: "#fde047", cyan: "#67e8f9", violet: "#e879f9", white: "#ffffff", red: "#fb7185" }
+
+/** The line through a found word's cells, drawn first letter → last (board coords: 10 × 20 cells). */
+function WordSweep({ sweep }: { sweep: Sweep }) {
+  const a = sweep.cells[0]
+  const b = sweep.cells[sweep.cells.length - 1]
+  if (!a || !b) return null
+  const x1 = a.col + 0.5
+  const y1 = a.row + 0.5
+  const x2 = b.col + 0.5
+  const y2 = b.row + 0.5
+  const colour = SWEEP_COLOURS[sweep.tone] ?? SWEEP_COLOURS.gold
+  return (
+    <svg className="absolute inset-0 w-full h-full pointer-events-none z-20" viewBox="0 0 10 20" preserveAspectRatio="none" aria-hidden>
+      <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={colour} strokeWidth={0.42} strokeLinecap="round" opacity={0.35} className="fx-sweep" pathLength={1} />
+      <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#fff" strokeWidth={0.14} strokeLinecap="round" className="fx-sweep" pathLength={1} />
+      {sweep.label && (
+        <text x={x2} y={Math.max(0.9, y2 - 0.75)} textAnchor="middle" fontSize={0.9} fontWeight={900} fill={colour} className="fx-sweep-label" style={{ paintOrder: "stroke", stroke: "#0f172a", strokeWidth: 0.18 }}>
+          {sweep.label}
+        </text>
+      )}
+    </svg>
   )
 }

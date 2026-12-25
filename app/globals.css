@@ -375,6 +375,13 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -2px 3px rgba(0, 0, 0, 0.35);
 }
 
+/* Word sweep: the line along a found word (8 directions), drawn first letter → last, then fades. */
+@keyframes fx-sweep { 0% { stroke-dashoffset: 1; opacity: 1; } 45% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+.fx-sweep { stroke-dasharray: 1; stroke-dashoffset: 1; animation: fx-sweep 0.95s ease-out forwards; filter: drop-shadow(0 0 0.25px currentColor); }
+@keyframes fx-sweep-label { 0% { opacity: 0; transform: translateY(0.4px); } 25% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
+.fx-sweep-label { animation: fx-sweep-label 1.4s ease-out forwards; }
+@keyframes fx-sweep-still { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fx-sweep { stroke-dashoffset: 0; animation: fx-sweep-still 0.95s linear forwards; } }
 @keyframes fx-trail { from { opacity: 1; } to { opacity: 0; transform: scaleX(0.4); } }
 .fx-trail { position: absolute; width: 10%; pointer-events: none; border-radius: 2px;
   background: linear-gradient(to bottom, transparent, rgba(147, 197, 253, 0.15) 30%, rgba(191, 219, 254, 0.7));
@@ -386,6 +393,7 @@
 .fx-popup-white { color: #fff; text-shadow: 0 0 22px rgba(255, 255, 255, 0.95); }
 .fx-popup-violet { color: #e9d5ff; text-shadow: 0 0 18px rgba(168, 85, 247, 0.9); }
 .fx-popup-cyan { color: #a5f3fc; text-shadow: 0 0 18px rgba(34, 211, 238, 0.9); }
+.fx-popup-small { font-size: clamp(10px, 3.6cqw, 15px); font-weight: 700; -webkit-text-stroke: 0; max-width: 90%; text-align: center; opacity: 0.9; }
 .fx-popup-red { color: #fecaca; text-shadow: 0 0 18px rgba(239, 68, 68, 0.9); }
 
 @keyframes fx-countdown { 0% { transform: scale(2.4); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 80% { opacity: 1; } 100% { transform: scale(0.8); opacity: 0; } }

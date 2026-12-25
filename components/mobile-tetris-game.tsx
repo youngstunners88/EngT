@@ -12,6 +12,7 @@ import { EvolvingBackground } from "./evolving-background"
 import { NextPiece } from "./arena-hud"
 import { EncounterBanner } from "./encounter-banner"
 import { DirectorOverlay } from "./director-overlay"
+import { MicDiagnostics } from "./mic-diagnostics"
 import { BossBar, CourageHearts, HypeMeter, WordBook } from "./stakes-hud"
 import { BoardCast } from "./cast/cast-stage"
 import { FxCanvas } from "./fx-canvas"
@@ -82,12 +83,13 @@ export function MobileTetrisGame({ difficulty, onBackToMenu, learner }: MobileTe
       className={`h-dvh w-full overflow-hidden relative flex flex-col px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] gap-1.5 realm-bg-${gameState.realm % 4}${gameState.fever ? " arena-fever" : ""}${gameState.boss ? " arena-boss" : ""}`}
     >
       <EvolvingBackground />
-      <FxCanvas fx={g.fx} paused={g.isPaused} fever={gameState.fever} mastered={g.mastered} />
+      <FxCanvas fx={g.fx} paused={g.isPaused} fever={gameState.fever} mastered={g.challengeDone && (!g.mastered || g.challengeDone.key > g.mastered.key) ? g.challengeDone : g.mastered} />
 
       <DirectorOverlay g={g} />
+      <MicDiagnostics speech={g.speech} />
       <header className="relative z-10 h-8 shrink-0 flex items-center justify-between">
         <div className="flex items-baseline gap-1.5">
-          <h1 className="text-lg font-black bg-gradient-to-r from-amber-200 to-orange-300 bg-clip-text text-transparent">Word Tower</h1>
+          <h1 className="text-lg font-black bg-gradient-to-r from-amber-200 to-orange-300 bg-clip-text text-transparent">English Blox</h1>
           <span className="text-[9px] uppercase tracking-widest text-white/45">Floor {gameState.level}</span>
         </div>
         <div className="flex gap-1.5">
@@ -129,6 +131,8 @@ export function MobileTetrisGame({ difficulty, onBackToMenu, learner }: MobileTe
           typedWord={g.typedWord}
           speech={g.speech}
           canSpeak={g.canSpeak}
+          speakBlocked={g.speakBlocked}
+          challenge={g.director.challenge?.text}
           onListen={g.sayTargetWord}
           onTalkStart={g.talkStart}
           onTalkStop={g.talkStop}
@@ -180,12 +184,14 @@ export function MobileTetrisGame({ difficulty, onBackToMenu, learner }: MobileTe
           onMicStart={g.talkStart}
           onMicStop={g.talkStop}
           micLive={g.speech.status === "listening"}
+          micOpening={g.speech.status === "opening"}
           micCalling={g.encounter.phase === "say"}
           micDisabled={!g.canSpeak}
+          micBlocked={g.speakBlocked}
         />
       </div>
 
-      {g.tutorial && <Tutorial announcer={g.announcer} audio={g.audio} onDone={g.finishTutorial} />}
+      {g.tutorial && <Tutorial announcer={g.announcer} audio={g.audio} onDone={g.finishTutorial} onPrimeMic={g.speech.prime} />}
     </div>
   )
 }
